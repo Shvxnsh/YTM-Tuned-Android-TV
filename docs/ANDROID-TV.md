@@ -2,6 +2,23 @@
 
 ## Install
 
+### On your TV with Downloader
+
+1. On your TV, open Google Play and install [Downloader by AFTVnews](https://play.google.com/store/apps/details?id=com.esaba.downloader).
+2. Open Downloader. On **Home**, paste or type the APK URL below into the URL field and select **Go**.
+3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
+4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
+
+**Direct APK for Build 27 (ARM32)**
+
+```text
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-27/ytm-rs-android-tv-arm32-build-27.apk
+```
+
+Check the [latest release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/latest) for newer builds and the APK checksum.
+
+### From a computer or file manager
+
 Download `ytm-rs-android-tv-arm32-build-27.apk` and its checksum from [Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27). Install through a file manager or run:
 
 ```sh
