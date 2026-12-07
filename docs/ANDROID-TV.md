@@ -1,42 +1,27 @@
-# Android TV preview
+# Android TV guide
 
-This is an ARM32 (`armeabi-v7a`) Android TV port of [ytm-rs](https://github.com/grapedjuice/ytm-rs), developed on the `tv-preview` branch. It targets Android 8 or newer and a 1280 × 720 layout, and has been checked on a Croma SWTV-22AE-FHD (SW7_TG, Android 11).
+## Install
 
-## Current build
+Download `ytm-rs-android-tv-arm32-build-27.apk` and its checksum from [Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27). Install through a file manager or run:
 
-[Croma preview 4](https://github.com/Shvxnsh/ytm-rs-Android-TV/releases/tag/android-tv-0.4.1-croma-preview.4) is the latest release. It packages the ARM32 APK from successful [Build 18](https://github.com/Shvxnsh/ytm-rs-Android-TV/actions/runs/47832015541), built at commit [`2208544`](https://github.com/Shvxnsh/ytm-rs-Android-TV/commit/2208544ba7f203c4a8d01a2a55bced06b3b47db5). The release includes a SHA-256 checksum. The original Actions artifact is also available for 30 days.
+```sh
+adb install -r ytm-rs-android-tv-arm32-build-27.apk
+```
 
-Build 18 uses the workflow's temporary test signing key. Android will reject an in-place update if the installed copy was signed with another key; uninstall the old `org.ytmrs.android` package before installing this APK. This preview does not include the private release signing key.
+Build 27 uses package ID `org.ytmrs.tv.rebuild`. It updates the matching signed TV preview without clearing data. APKs from the original fork may have a different package ID or signing key.
 
-## What changed
+## Remote
 
-- Android TV now uses a static artwork tint in Now Playing and skips the full-bleed artwork shader and animated cover decoding.
-- Lyrics keeps timing and word highlighting, while TV mode skips expensive blur, glow, and shadow effects.
-- The Settings pane has explicit D-pad focus lanes. Back closes Settings first; sliders have a separate adjustment mode.
-- Non-scrolling artist and album labels remain readable without taking D-pad focus.
-- Hindi lyrics can use the device's Devanagari system font when available.
+| Screen | Controls |
+| --- | --- |
+| Browse | Left returns to the rail at the edge of a shelf. Right moves across a shelf. Up and Down move between rows and reveal the focused item. |
+| Top player | Select the track card to open Now Playing, or use Previous, Play/Pause, and Next. |
+| Lyrics | Open Lyrics from the rail or Now Playing. Move Right from the playback controls to the lyrics. Up and Down browse lines. Select a timed line to seek. Use Resume autoscroll to return to live lyrics. |
+| Seek | Select the timeline to adjust it. Left or Right changes the position. Select or Back exits adjustment. |
+| Settings | Right enters the options pane. Up and Down move through options. From the leftmost option, Left returns to categories. |
 
-## TV remote controls
+## Build and signing
 
-- Use the left rail for Home, Explore, Search, Library, Lyrics, Now Playing, and Settings. Lyrics and Now Playing appear when a track is available.
-- In Settings, Right enters the controls pane; Up and Down move through controls. From the first control, Left returns to the category list.
-- On a slider, Select enters adjustment mode, Left and Right change the value, and Select or Back exits adjustment mode.
-- Back exits Settings before leaving the app.
-- Artist and album text in the player bar does not receive D-pad focus.
+The ARM32 workflow packages the Rust app, Android activity, and the native library. The initial release uses source commit [`d25a4c6`](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/commit/d25a4c6c6e9d1a77fda4124b44e1dc91567fda6f) and was packaged from the [Build 27 Actions run](https://github.com/Shvxnsh/ytm-rs-Android-TV/actions/runs/47909207456), then signed with the TV preview key and checked on the Croma.
 
-## Screenshots
-
-These real Croma captures document the Home screen, lyric typography, and Settings focus. They were taken on earlier previews (Builds 13–17); the Build 18 performance changes have not had a fresh device screenshot pass.
-
-| Home | Lyrics | Settings focus |
-| --- | --- | --- |
-| ![Home screen](android-tv/screenshots/home.webp) | ![Lyrics screen](android-tv/screenshots/lyrics.webp) | ![Settings screen with focused theme tile](android-tv/screenshots/settings-focus.webp) |
-
-## Verification and limits
-
-- Build 18's GitHub Actions run succeeded, producing the ARM32 APK and validating its package, signature, and Android TV manifest requirements.
-- Earlier Croma checks confirmed launch, Home navigation, playlist activation, Settings navigation, and D-pad focus behavior. The Settings check used Build 15; lyric and Hindi font checks used earlier previews; non-focusable artist/album text was checked on Build 17.
-- A short graphics trace on Build 13 measured about 8 frames per second before the lyric-effects reduction and about 52 afterward. That was one song/device sample, not a guarantee. Build 18 adds more TV performance changes, but no Build 18 frame-time trace or final Croma interaction pass was completed.
-- Preview 4 is still an experimental pre-release, not a stable signed update. It carries Build 18's successful CI artifact and the changes listed above; the latest APK still needs a fresh Croma device pass before its on-TV behavior can be confirmed.
-
-This remains an experimental sideloaded preview. Streaming providers can present an access or security check that must be completed on the device; the app cannot guarantee playback until that flow is cleared.
+The workflow produces test-signed artifacts if release signing is unavailable. To publish in-place upgrades, configure the same release key in the repository's signing secrets.

@@ -1,7 +1,8 @@
 name: Android TV ARM32 APK
 on:
   push:
-    branches: [tv-preview]
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "site/**"]
     tags: ['croma-arm32-build-*', 'croma-arm32-v*']
   workflow_dispatch:
     inputs:
@@ -17,6 +18,7 @@ concurrency:
 env:
   NDK_VERSION: 28.2.13676358
   BUILD_TOOLS: 35.0.1
+  TV_BUILD_OFFSET: 27
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -59,8 +61,10 @@ jobs:
         id: version
         run: |
           base=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/AndroidManifest.xml)
-          name="${base}.build.${GITHUB_RUN_NUMBER}"
-          code=$((50000 + GITHUB_RUN_NUMBER))
+          number=$((TV_BUILD_OFFSET + GITHUB_RUN_NUMBER))
+          name="${base}.build.${number}"
+          code=$((50000 + number))
+          echo "number=$number" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "YTM_VERSION_NAME=$name" >> "$GITHUB_ENV"
@@ -91,8 +95,9 @@ jobs:
         run: |
           set -eu
           chmod +x android/build-apk.sh
-          YTM_ANDROID_ARCH=arm32 YTM_SKIP_RUST_BUILD=1 android/build-apk.sh "dist/ytm-rs-tv-arm32-${{ steps.version.outputs.name }}.apk"
+          YTM_APP_ID=org.ytmrs.tv.rebuild YTM_ANDROID_ARCH=arm32 YTM_SKIP_RUST_BUILD=1 android/build-apk.sh "dist/ytm-rs-tv-arm32-${{ steps.version.outputs.name }}.apk"
           apk="dist/ytm-rs-tv-arm32-${{ steps.version.outputs.name }}.apk"
+          "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt" dump badging "$apk" | grep -F "package: name='org.ytmrs.tv.rebuild'"
           "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt" dump badging "$apk" | grep -F "versionCode='${{ steps.version.outputs.code }}'"
           unzip -l "$apk" | grep -F 'lib/armeabi-v7a/libytm_rs.so'
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h target/armv7-linux-androideabi/android/libytm_rs.so | grep -E 'Class: *ELF32|Machine: *ARM'
@@ -115,7 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_REF" != refs/tags/* ]]; then tag="croma-arm32-build-$GITHUB_RUN_NUMBER"; fi
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then tag="android-tv-build-${{ steps.version.outputs.number }}"; fi
           cp dist/ytm-rs-tv-arm32-*.apk dist/ytm-rs-tv-arm32.apk
           gh release create "$tag" dist/ytm-rs-tv-arm32-*.apk dist/ytm-rs-tv-arm32.apk --target "$GITHUB_SHA" \
             --title "ytm-rs Android TV ARM32 ${{ steps.version.outputs.name }}" \

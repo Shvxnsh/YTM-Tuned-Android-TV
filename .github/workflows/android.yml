@@ -1,7 +1,7 @@
 name: Android APK
 
 # Builds the signed Android APK (arm64-v8a + x86_64) from the same Rust code as the desktop app.
-# - Every push to main and every pull request: build, upload the APK as a workflow artifact.
+# - Android development branches can still upload their APK as a workflow artifact.
 # - A tag `android-v*` (or a manual run with "publish"): also publish a GitHub release with the APK.
 #
 # Signing uses the repository secrets ANDROID_KEYSTORE_B64 (base64 of a PKCS12 keystore),
@@ -9,10 +9,8 @@ name: Android APK
 # Android refuses to install an update over an existing install.
 on:
   push:
-    branches: [main, android, android-0.4]
+    branches: [android, android-0.4]
     tags: ["android-v*"]
-    paths-ignore: ["**.md", "docs/**", "site/**"]
-  pull_request:
     paths-ignore: ["**.md", "docs/**", "site/**"]
   workflow_dispatch:
     inputs:
