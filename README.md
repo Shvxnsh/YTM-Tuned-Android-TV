@@ -2,11 +2,24 @@
 
 A remote-first Android TV edition of ytm-rs. **Made by Airious.**
 
-[Download Build 27 for ARM32](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27) · [Install and remote guide](docs/ANDROID-TV.md) · [Design ideas](docs/TV-ROADMAP.md)
+[Latest release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/latest) · [Install and remote guide](docs/ANDROID-TV.md) · [Design ideas](docs/TV-ROADMAP.md)
 
 | Browse with the top player | Full-screen synchronized lyrics |
 | --- | --- |
 | ![Android TV Home with the top playback bar](docs/android-tv/screenshots/home.webp) | ![Full-screen lyrics with cover artwork and playback controls](docs/android-tv/screenshots/lyrics.webp) |
+
+## Install on your TV with Downloader
+
+1. On your TV, open Google Play and install [Downloader by AFTVnews](https://play.google.com/store/apps/details?id=com.esaba.downloader).
+2. Open Downloader. On **Home**, paste or type the APK URL below into the URL field and select **Go**.
+3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
+4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
+
+**Direct APK for Build 27 (ARM32)**
+
+```text
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-27/ytm-rs-android-tv-arm32-build-27.apk
+```
 
 ## Built for the remote
 
