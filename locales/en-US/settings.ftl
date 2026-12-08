@@ -618,8 +618,6 @@ tv-retry-charts = Reload charts
 tv-clear-searches = Clear recent searches
 
 tv-dim-screen = Dim listening screen
-tv-queue-move-up = Move up
-tv-queue-move-down = Move down
 
 tv-import-saved = Playlist saved on this TV
 tv-imported-playlists = Imported playlists

@@ -620,6 +620,11 @@ pub fn finish(app: &App, ctx: &egui::Context, screen: Rect) {
     }
 }
 
+pub(super) fn paint_logo(ui: &Ui, rect: Rect) {
+    let png: &[u8] = include_bytes!("../../android/res/drawable/app_icon.png");
+    egui::Image::from_bytes("bytes://ytm-tuned-launcher-icon.png", png).paint_at(ui, rect);
+}
+
 pub fn sidebar(app: &mut App, ui: &mut Ui) {
     zone(ui.ctx(), Zone::Rail);
     ui.set_min_width(NAV_WIDTH - 28.0);
@@ -630,14 +635,11 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 44.0)),
             Sense::hover(),
         );
-        widgets::icon_at(ui, pos2(brand.rect.left() + 18.0, brand.rect.center().y), icon::MUSIC, 25.0, app.accent_color());
-        ui.painter().text(
-            pos2(brand.rect.left() + 42.0, brand.rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            "ytm-rs",
-            theme::bold(21.0),
-            theme::text(),
+        let logo = Rect::from_center_size(
+            pos2(brand.rect.left() + 18.0, brand.rect.center().y),
+            vec2(34.0, 34.0),
         );
+        paint_logo(ui, logo);
         ui.add_space(10.0);
 
         let p = app.page.clone();

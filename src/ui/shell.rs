@@ -1251,7 +1251,7 @@ pub(super) fn tv_header(app: &mut App, ui: &mut Ui) {
         Page::Explore => crate::tr!("nav-explore"),
         Page::Library(_) => crate::tr!("nav-library"),
         Page::Search(_) => crate::tr!("nav-search"),
-        _ => "ytm-rs",
+        _ => "YTM Tuned",
     };
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 54.0), Sense::hover());
     ui.painter().hline(row.x_range(), row.bottom(), egui::Stroke::new(1.0, theme::glass(0.12)));
@@ -2700,50 +2700,7 @@ fn playing_from(app: &mut App, ui: &mut Ui) {
 
 /// The whole queue, scrolled to the current song when it changes: the songs already
 /// played are above it. Shared by the drawer and now playing.
-#[cfg(target_os = "android")]
-fn tv_queue_list(app: &mut App, ui: &mut Ui) {
-    let start = app.queue.index.map_or(0, |index| index + 1);
-    autoplay_toggle(ui, &mut app.autoplay, 8.0, crate::tr!("ui-auto-similar"));
-    if start >= app.queue.entries.len() {
-        ui.label(crate::tr!("ui-empty-queue"));
-        return;
-    }
-    let last = app.queue.entries.len() - 1;
-    let can_edit = !app.jam.guest();
-    let row_height = 38.0;
-    super::vertical_scroll().id_salt("tv-queue").show_rows(ui, row_height, last + 1 - start, |ui, visible| {
-        for offset in visible {
-            let index = start + offset;
-            let entry = &app.queue.entries[index];
-            ui.push_id((index, &entry.track.id), |ui| {
-                ui.horizontal(|ui| {
-                    if widgets::pill(ui, &entry.track.title, None, false).clicked() {
-                        app.actions.push(Action::QueueJump(index));
-                    }
-                    if can_edit {
-                        let move_to = |gap| Action::QueueMove { from: index, gap, id: entry.track.id.clone(), entry: entry.jam_id().map(str::to_owned) };
-                        if index > start && widgets::icon_button(ui, icon::CHEVRON_UP, 16.0, crate::tr!("tv-queue-move-up"), false).clicked() {
-                            app.actions.push(move_to(index - 1));
-                        }
-                        if index < last && widgets::icon_button(ui, icon::CHEVRON_DOWN, 16.0, crate::tr!("tv-queue-move-down"), false).clicked() {
-                            app.actions.push(move_to(index + 2));
-                        }
-                        if widgets::icon_button(ui, icon::X, 16.0, crate::tr!("phone-remove"), false).clicked() {
-                            app.actions.push(Action::QueueRemove(index));
-                        }
-                    }
-                });
-            });
-        }
-    });
-}
-
 pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
-    #[cfg(target_os = "android")]
-    if super::tv_layout(ui.ctx().content_rect()) {
-        tv_queue_list(app, ui);
-        return;
-    }
     let rows = super::pages::Rows::new(app, ui.input(|i| i.time));
     let q = app.look().app.queue_look;
     let differs = q.thumb_radius.is_some() || q.radius.is_some() || q.pad.is_some() || q.hover_border.is_some() || q.image_zoom.is_some() || q.image_dim.is_some();
@@ -2775,7 +2732,10 @@ pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
         // Songs can be dragged into another order, those played too, as in YouTube Music's
         // queue, and songs dragged in from other lists land where they're let go; in a jam,
         // by the host.
-        let (list, movable) = (egui::Id::unique(("queue", salt)), !app.jam.guest());
+        let (list, movable) = (
+            egui::Id::unique(("queue", salt)),
+            !app.jam.guest() && !super::tv_layout(ui.ctx().content_rect()),
+        );
         let gap = if has_current { q.current_gap } else { 0.0 };
         // The songs below the current one are `gap` lower.
         let top = ui.cursor().top();
@@ -2799,7 +2759,7 @@ pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
             }
         });
         let rows = row_drag::Rows { top, first: 0, lowest: 0, end: queue.len(), accent, spaced: (gap > 0.0).then_some((start, gap)) };
-        if let Some(d) = row_drag::feedback(ui, drag, list, rows) {
+        if movable && let Some(d) = row_drag::feedback(ui, drag, list, rows) {
             acts.push(Action::QueueMove { from: d.from, gap: d.gap, id: d.id, entry: d.entry });
         }
         if movable && let Some((gap, track)) = row_drag::receive(ui, drag, list, rows) {

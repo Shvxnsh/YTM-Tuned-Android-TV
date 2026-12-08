@@ -9,6 +9,8 @@ let revision;
 let playback;
 let receivedAt = 0;
 let queueKey;
+let queueDrag;
+let queueMovePending = false;
 let pollController;
 let searchController;
 let searchTimer;
@@ -41,6 +43,7 @@ function notify(text) {
   noticeTimer = setTimeout(() => { byId("notice").hidden = true; }, 2300);
 }
 function pairing(message) {
+  cancelQueueDrag();
   online = false;
   byId("pair-message").textContent = message;
   byId("pairing").hidden = false;
@@ -51,6 +54,7 @@ function pairing(message) {
 }
 function select(name) {
   if (!token) return;
+  cancelQueueDrag();
   view = name;
   for (const item of ["search", "queue", "playing"]) byId(item).hidden = item !== view;
   for (const button of document.querySelectorAll("[data-view]")) {
@@ -106,6 +110,111 @@ function trackRow(track, play, next) {
   }
   return li;
 }
+function renderQueue() {
+  const list = byId("queue-items");
+  const editable = playback.queue_version && playback.queue.length > 1;
+  const focused = document.activeElement?.closest(".queue-handle");
+  const focusedIndex = focused ? Number(focused.dataset.index) : -1;
+  cancelQueueDrag();
+  list.replaceChildren(...playback.queue.map((song, index) => {
+    const row = trackRow(song);
+    if (editable) {
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "queue-handle";
+      handle.dataset.index = index;
+      handle.setAttribute("aria-label", "Move " + song.title);
+      handle.setAttribute("aria-describedby", "queue-help");
+      handle.textContent = "☰";
+      row.append(handle);
+    }
+    return row;
+  }));
+  byId("queue-help").hidden = !editable;
+  byId("queue-empty").hidden = playback.queue.length > 0;
+  if (focusedIndex >= 0) {
+    list.children[focusedIndex]?.lastElementChild?.focus({ preventScroll: true });
+  }
+}
+function queueDropTarget(drag) {
+  const rows = Array.from(byId("queue-items").children);
+  const next = rows.findIndex(row => {
+    const bounds = row.getBoundingClientRect();
+    return drag.y < (bounds.top + bounds.bottom) / 2;
+  });
+  const gap = next === -1 ? rows.length : next;
+  const to = gap > drag.from ? gap - 1 : gap;
+  if (drag.to === to) return;
+  rows[drag.to]?.classList.remove("drop-before", "drop-after");
+  drag.to = to;
+  if (to !== drag.from) rows[to].classList.add(to < drag.from ? "drop-before" : "drop-after");
+}
+function scrollQueueDrag() {
+  const drag = queueDrag;
+  if (!drag) return;
+  const bottom = byId("controls").getBoundingClientRect().top;
+  const speed = drag.y < 72 ? -8 : drag.y > bottom - 48 ? 8 : 0;
+  if (speed) window.scrollBy(0, speed);
+  queueDropTarget(drag);
+  drag.frame = speed ? requestAnimationFrame(scrollQueueDrag) : undefined;
+}
+function cancelQueueDrag() {
+  const drag = queueDrag;
+  if (!drag) return;
+  queueDrag = undefined;
+  cancelAnimationFrame(drag.frame);
+  drag.handle.parentElement?.classList.remove("queue-dragging");
+  byId("queue-items").children[drag.to]?.classList.remove("drop-before", "drop-after");
+  if (drag.handle.hasPointerCapture(drag.pointer)) drag.handle.releasePointerCapture(drag.pointer);
+}
+async function moveQueue(version, from, to) {
+  if (!token || !online || queueMovePending || !version || from === to
+      || to < 0 || to >= playback.queue.length) return;
+  queueMovePending = true;
+  try {
+    await api("/queue/move", { version, from, to });
+    notify("Queue updated");
+  } catch (error) {
+    notify(error.status === 409 ? "The queue changed. Try again." : "Couldn’t move the track. Try again.");
+  } finally {
+    queueMovePending = false;
+  }
+}
+const queueItems = byId("queue-items");
+queueItems.addEventListener("pointerdown", event => {
+  const handle = event.target.closest(".queue-handle");
+  if (!handle || !event.isPrimary || event.button !== 0 || !online || queueDrag || queueMovePending) return;
+  const from = Number(handle.dataset.index);
+  queueDrag = { handle, pointer: event.pointerId, y: event.clientY, from, to: from, version: playback.queue_version };
+  handle.setPointerCapture(event.pointerId);
+  handle.parentElement.classList.add("queue-dragging");
+});
+queueItems.addEventListener("pointermove", event => {
+  const drag = queueDrag;
+  if (!drag || drag.pointer !== event.pointerId) return;
+  drag.y = event.clientY;
+  if (drag.frame === undefined) scrollQueueDrag();
+});
+queueItems.addEventListener("pointerup", event => {
+  const drag = queueDrag;
+  if (!drag || drag.pointer !== event.pointerId) return;
+  drag.y = event.clientY;
+  queueDropTarget(drag);
+  cancelQueueDrag();
+  moveQueue(drag.version, drag.from, drag.to);
+});
+for (const type of ["pointercancel", "lostpointercapture"]) {
+  queueItems.addEventListener(type, event => {
+    if (queueDrag?.pointer === event.pointerId) cancelQueueDrag();
+  });
+}
+queueItems.addEventListener("keydown", event => {
+  const handle = event.target.closest(".queue-handle");
+  if (!handle || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+  event.preventDefault();
+  const from = Number(handle.dataset.index);
+  moveQueue(playback.queue_version, from, from + (event.key === "ArrowUp" ? -1 : 1));
+});
 function updateState(packet) {
   [revision, playback] = packet;
   receivedAt = performance.now();
@@ -120,11 +229,10 @@ function updateState(packet) {
     button.setAttribute("aria-label", playback.playing ? "Pause" : "Play");
     button.disabled = !song;
   }
-  const listKey = JSON.stringify(playback.queue);
+  const listKey = JSON.stringify([playback.queue_version, playback.queue]);
   if (listKey !== queueKey) {
     queueKey = listKey;
-    byId("queue-items").replaceChildren(...playback.queue.map(song => trackRow(song)));
-    byId("queue-empty").hidden = playback.queue.length > 0;
+    renderQueue();
   }
   byId("progress").max = playback.duration || 0;
   byId("progress").disabled = !playback.duration;
@@ -266,7 +374,10 @@ byId("progress").onchange = event => {
   event.target.blur();
 };
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pollController?.abort();
+  if (document.hidden) {
+    cancelQueueDrag();
+    pollController?.abort();
+  }
   else watchState();
   refreshProgress();
 });

@@ -1,10 +1,11 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 use std::time::Duration;
 
 use egui::{Color32, Rect, Sense, Ui, pos2, vec2};
 
 use super::{Action, App, widgets};
-use crate::phone_companion::{Command, Companion, Playback, Song};
+use crate::phone_companion::{Command, Companion, MAX_QUEUE, Playback, QueueMove, Song};
 
 pub(super) fn panel(app: &mut App, ui: &mut Ui) {
     if !super::tv_layout(ui.ctx().content_rect()) {
@@ -98,6 +99,40 @@ fn draw_qr(ui: &mut Ui, qr: &qrcodegen::QrCode) {
 }
 
 impl App {
+    /// Match the visible queue and current song when applying a phone's drag.
+    fn phone_queue_version(&self, start: usize) -> String {
+        let mut hash = DefaultHasher::new();
+        self.generation.hash(&mut hash);
+        start.hash(&mut hash);
+        for entry in self.queue.entries.iter().skip(start).take(MAX_QUEUE) {
+            entry.track.id.hash(&mut hash);
+            entry.jam_id().hash(&mut hash);
+        }
+        format!("{:016x}", hash.finish())
+    }
+
+    fn move_phone_queue_entry(&mut self, change: QueueMove) -> bool {
+        let start = self.queue.index.map_or(0, |index| index + 1);
+        let from = start + change.from;
+        let to = start + change.to;
+        if self.jam.guest()
+            || to >= self.queue.entries.len()
+            || change.version != self.phone_queue_version(start)
+        {
+            return false;
+        }
+        let Some(entry) = self.queue.entries.get(from) else {
+            return false;
+        };
+        self.apply(Action::QueueMove {
+            from,
+            gap: to + usize::from(to > from),
+            id: entry.track.id.clone(),
+            entry: entry.jam_id().map(str::to_owned),
+        });
+        true
+    }
+
     pub(super) fn set_tv_volume(&self, percent: u8) {
         if crate::android::media_volume(Some(percent)).is_ok() {
             self.audio.set_volume(1.0);
@@ -132,6 +167,12 @@ impl App {
                     }
                 }
                 Command::Seek { .. } => {}
+                Command::MoveQueue(change, reply) => {
+                    if !reply.is_closed() {
+                        let moved = self.move_phone_queue_entry(change);
+                        let _ = reply.send(moved);
+                    }
+                }
                 Command::Import(playlist) => {
                     self.tv_imports.retain(|old| old.name != playlist.name);
                     self.tv_imports.insert(0, playlist);
@@ -157,18 +198,20 @@ impl App {
             ctx.request_repaint_after(Duration::from_secs(1));
         }
         if watching && companion.refresh_due() {
+            let start = self.queue.index.map_or(0, |index| index + 1);
             let queue = self
                 .queue
                 .entries
                 .iter()
-                .skip(self.queue.index.map_or(0, |i| i + 1))
-                .take(24)
+                .skip(start)
+                .take(MAX_QUEUE)
                 .map(|entry| Song::new(&entry.track, 96))
                 .collect();
             companion.publish(Playback {
                 generation: self.generation,
                 song: self.current().map(|t| Song::new(t, 480)),
                 queue,
+                queue_version: (!self.jam.guest()).then(|| self.phone_queue_version(start)),
                 playing: self.playing(),
                 buffering: self.buffering,
                 position: self.audio.status.position().as_secs_f64(),

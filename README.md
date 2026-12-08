@@ -21,17 +21,17 @@ A remote-first Android TV edition of ytm-rs. **Made by Airious.**
 https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-27/ytm-rs-android-tv-arm32-build-27.apk
 ```
 
-## Build 30 preview
+## Build 31 preview
 
-Build 30 adds a three-phone companion with shared TV media volume, a simpler Home, Hindi lyric improvements, and playlist-export import. The preview is signed for ARM32 and upgrades the existing Croma builds.
+Build 31 gives YTM Tuned a new launcher icon and a wordmark-free TV sidebar. The TV queue uses the earlier artwork rows. In the phone browser, open **Queue** and drag a handle to rearrange upcoming tracks. The preview is signed for ARM32 and upgrades the existing Croma builds.
 
 ```text
-https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-30/ytm-rs-android-tv-arm32-build-30.apk
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-31/ytm-rs-android-tv-arm32-build-31.apk
 ```
 
-Open **Search → Connect phone** on the TV to pair. See the release notes for validation and remaining device checks. [Build 30 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-30)
+Open **Search → Connect phone** on the TV to pair. [Build 31 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-31)
 
-![Build 30 Home on the Croma](docs/android-tv/screenshots/preview-build30-home.png)
+![Build 31 Home on the Croma](docs/android-tv/screenshots/preview-build31-home.png)
 
 ## Built for the remote
 

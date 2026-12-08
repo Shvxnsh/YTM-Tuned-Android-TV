@@ -4301,8 +4301,13 @@ fn icon_preview(ui: &mut Ui, v: &crate::appicon::Variant) {
     painter.text(pos2(x + 38.0, rect.center().y), Align2::LEFT_CENTER, "9:41 PM", theme::regular(12.0), Color32::from_gray(230));
 }
 
-/// Paint `v` into `rect`, from the ICO entry that fits its size in physical pixels.
+/// Paint the Android default or the ICO entry that fits the preview in physical pixels.
 fn icon_at(ui: &Ui, v: &crate::appicon::Variant, rect: Rect) {
+    #[cfg(target_os = "android")]
+    if v.id == crate::appicon::CLASSIC {
+        super::android_tv::paint_logo(ui, rect);
+        return;
+    }
     let px = (rect.width() * ui.ctx().pixels_per_point()).ceil() as u32;
     let png = v.png(px);
     egui::Image::from_bytes(format!("bytes://app-icon/{}-{}.png", v.id, png.len()), png).paint_at(ui, rect);

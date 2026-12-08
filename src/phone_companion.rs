@@ -24,6 +24,7 @@ const PAGE: &str = include_str!("../assets/phone/index.html");
 const CSS: &str = include_str!("../assets/phone/companion.css");
 const JS: &str = include_str!("../assets/phone/companion.js");
 const MAX_RESULTS: usize = 24;
+pub const MAX_QUEUE: usize = 24;
 pub const MAX_DEVICES: usize = 3;
 const PAIR_WINDOW: Duration = Duration::from_secs(120);
 
@@ -62,6 +63,7 @@ pub struct Playback {
     pub generation: u64,
     pub song: Option<Song>,
     pub queue: Vec<Song>,
+    pub queue_version: Option<String>,
     pub playing: bool,
     pub buffering: bool,
     pub position: f64,
@@ -98,6 +100,15 @@ pub enum Command {
     Seek { generation: u64, seconds: f64 },
     Play { track: Track, next: bool },
     Import(ImportedPlaylist),
+    MoveQueue(QueueMove, oneshot::Sender<bool>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueueMove {
+    pub version: String,
+    pub from: usize,
+    pub to: usize,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -418,6 +429,7 @@ impl Companion {
                     && playback.volume == old.volume
                     && (delta - estimated).abs() < 0.8
                     && same_queue
+                    && playback.queue_version == old.queue_version
                     && playback.song.as_ref().map(|s| &s.id) == old.song.as_ref().map(|s| &s.id)
                 {
                     return false;
@@ -630,6 +642,31 @@ async fn route(request: Request<Incoming>, shared: Arc<Shared>) -> Reply {
                 return empty(StatusCode::UNAUTHORIZED);
             };
             import_tracks(&shared, token, import).await
+        }
+        (&Method::POST, "/queue/move") => {
+            let Some(change) = read_json::<QueueMove>(request).await else {
+                return empty(StatusCode::BAD_REQUEST);
+            };
+            if change.version.len() != 16
+                || change.from >= MAX_QUEUE
+                || change.to >= MAX_QUEUE
+                || change.from == change.to
+            {
+                return empty(StatusCode::BAD_REQUEST);
+            }
+            if !authorized(&shared, bearer) {
+                return empty(StatusCode::UNAUTHORIZED);
+            }
+            let (reply, response) = oneshot::channel();
+            if shared.commands.try_send(Command::MoveQueue(change, reply)).is_err() {
+                return empty(StatusCode::TOO_MANY_REQUESTS);
+            }
+            (shared.wake)();
+            match tokio::time::timeout(Duration::from_secs(3), response).await {
+                Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
+                Ok(Ok(false)) => empty(StatusCode::CONFLICT),
+                _ => empty(StatusCode::SERVICE_UNAVAILABLE),
+            }
         }
         (&Method::POST, "/import/save") => {
             let Some(selection) = read_json_limited::<ImportSelection>(request, 12 * 1024).await
