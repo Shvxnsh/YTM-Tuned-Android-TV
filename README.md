@@ -2,7 +2,7 @@
 
 A remote-first Android TV edition of ytm-rs. **Made by Airious.**
 
-[Latest build · Build 34 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-34) · [Install and remote guide](docs/ANDROID-TV.md) · [Design ideas](docs/TV-ROADMAP.md)
+[Latest build · Build 35 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-35) · [Install and remote guide](docs/ANDROID-TV.md) · [Design ideas](docs/TV-ROADMAP.md)
 
 | Browse with the top player | Full-screen synchronized lyrics |
 | --- | --- |
@@ -15,15 +15,15 @@ A remote-first Android TV edition of ytm-rs. **Made by Airious.**
 3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
 4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
 
-**Direct APK for Build 34 preview (ARM32)**
+**Direct APK for Build 35 preview (ARM32)**
 
 ```text
-https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-34/ytm-rs-android-tv-arm32-build-34.apk
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-35/ytm-rs-android-tv-arm32-build-35.apk
 ```
 
-[Build 34 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-34) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
+[Build 35 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-35) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
 
-## Build 34 preview
+## Build 35 preview
 
 - **Playlists from your phone.** Open **Settings → Account → Import with phone**. Paste a shared playlist link from YouTube, Apple Music, or Spotify. Review Apple Music and Spotify matches before saving. Spotify export files also work.
 - **Manage imports on the TV.** Open a cover in **Library → Playlists → Imported playlists** to see its tracks, choose what to play, or delete the local copy.

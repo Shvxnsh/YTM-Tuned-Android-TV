@@ -9,23 +9,23 @@
 3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
 4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
 
-**Direct APK for Build 34 preview (ARM32)**
+**Direct APK for Build 35 preview (ARM32)**
 
 ```text
-https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-34/ytm-rs-android-tv-arm32-build-34.apk
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-35/ytm-rs-android-tv-arm32-build-35.apk
 ```
 
-[Build 34 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-34) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
+[Build 35 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-35) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
 
 ### From a computer or file manager
 
-Download `ytm-rs-android-tv-arm32-build-34.apk` and its checksum. Install through a file manager or run the command below. [Build 34 release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-34)
+Download `ytm-rs-android-tv-arm32-build-35.apk` and its checksum. Install through a file manager or run the command below. [Build 35 release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-35)
 
 ```sh
-adb install -r ytm-rs-android-tv-arm32-build-34.apk
+adb install -r ytm-rs-android-tv-arm32-build-35.apk
 ```
 
-Build 34 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing installation that uses the same signing key.
+Build 35 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing installation that uses the same signing key.
 
 ## Remote
 

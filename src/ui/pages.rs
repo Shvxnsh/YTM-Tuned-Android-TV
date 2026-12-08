@@ -1761,6 +1761,7 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
         page_title(ui, tr!("tv-imported-playlists"));
         let width = tv_library_cover_width(ui);
         ui.horizontal_wrapped(|ui| {
+            ui.set_max_width(tv_library_space(ui));
             ui.spacing_mut().item_spacing = vec2(16.0, 18.0);
             for playlist in &app.tv_imports {
                 let key = playlist.key();
@@ -1814,6 +1815,10 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
         #[cfg(not(target_os = "android"))]
         let width = CARD;
         ui.horizontal_wrapped(|ui| {
+            #[cfg(target_os = "android")]
+            if super::tv_layout(ui.ctx().content_rect()) {
+                ui.set_max_width(tv_library_space(ui));
+            }
             ui.spacing_mut().item_spacing = vec2(16.0, 22.0);
             for (k, &i) in order.iter().enumerate() {
                 let pin = pinned.map(|p| matches!(&cards[i].target, Target::Playlist(id) if p.contains(id)));
@@ -1982,9 +1987,15 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
 
 #[cfg(target_os = "android")]
 fn tv_library_cover_width(ui: &Ui) -> f32 {
-    let available = ui.available_width().min(ui.clip_rect().right() - ui.cursor().left() - 16.0);
+    let available = tv_library_space(ui);
     let columns = ((available + 16.0) / 148.0).floor().clamp(1.0, 5.0);
     ((available - (columns - 1.0) * 16.0) / columns).floor().max(1.0)
+}
+
+#[cfg(target_os = "android")]
+fn tv_library_space(ui: &Ui) -> f32 {
+    let right = ui.ctx().content_rect().right();
+    ui.available_width().min(right - ui.cursor().left() - 28.0).max(0.0)
 }
 
 #[cfg(target_os = "android")]
