@@ -31,6 +31,8 @@ https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-bui
 
 Open **Search → Connect phone** on the TV to pair. See the release notes for validation and remaining device checks. [Build 30 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-30)
 
+![Build 30 Home on the Croma](docs/android-tv/screenshots/preview-build30-home.png)
+
 ## Built for the remote
 
 - Playback lives at the top while you browse. Up and Down move through shelves and bring the next card into view.
