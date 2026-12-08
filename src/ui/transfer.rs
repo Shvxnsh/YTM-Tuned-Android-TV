@@ -463,6 +463,7 @@ fn source_row(app: &mut App, ui: &mut Ui, e: &Entry, selected: bool, accent: Col
 fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: bool) {
     let xfer = app.transfer.clone();
     let busy = xfer.signing_in.load(Ordering::Relaxed);
+    let tv = super::tv_layout(ui.ctx().content_rect());
     let (mut sign_in, mut sign_out) = (false, false);
     let (title, desc) = match account {
         Account::SignedIn { name, .. } if compact => (
@@ -474,6 +475,7 @@ fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: b
             (crate::tr!("transfer-spotify-account").to_owned(), format!("{who}. {}", if cfg!(windows) { crate::tr!("transfer-credential-storage") } else { crate::tr!("transfer-credential-storage-system") }))
         }
         Account::Unknown | Account::Loading => (crate::tr!("transfer-spotify-account").to_owned(), crate::tr!("transfer-checking-sign-in").to_owned()),
+        Account::SignedOut if tv => (crate::tr!("transfer-spotify-account").to_owned(), crate::tr!("tv-spotify-sign-in-desc").to_owned()),
         Account::SignedOut if compact => (crate::tr!("settings-not-signed-in").to_owned(), crate::tr!("transfer-private-sign-in").to_owned()),
         Account::SignedOut => (crate::tr!("transfer-spotify-account").to_owned(), format!("{}. {}", crate::tr!("settings-not-signed-in"), crate::tr!("transfer-private-sign-in"))),
         Account::Failed(e) => (crate::tr!("transfer-spotify-account").to_owned(), e.clone()),
@@ -485,7 +487,8 @@ fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: b
         } else if signed_in {
             sign_out = pill(ui, if compact { crate::tr!("settings-change") } else { crate::tr!("settings-sign-out") }, None, false).clicked();
         } else {
-            sign_in = pill(ui, crate::tr!("transfer-sign-in-spotify"), None, true).clicked();
+            let label = if tv { crate::tr!("tv-spotify-sign-in") } else { crate::tr!("transfer-sign-in-spotify") };
+            sign_in = pill(ui, label, None, !tv).clicked();
         }
     });
     if busy {
@@ -1405,6 +1408,13 @@ fn failed(app: &mut App, ui: &mut Ui, e: &str) {
 // ------------------------------------------------------------ settings, sidebar
 
 /// Settings › Import.
+#[cfg(target_os = "android")]
+pub(super) fn tv_spotify_account(app: &mut App, ui: &mut Ui) {
+    app.transfer.ensure_account(&app.backend);
+    let account = app.transfer.account.lock().unwrap().clone();
+    spotify_account_row(app, ui, &account, false);
+}
+
 pub fn settings_section(app: &mut App, ui: &mut Ui) {
     let xfer = app.transfer.clone();
     xfer.ensure_account(&app.backend);

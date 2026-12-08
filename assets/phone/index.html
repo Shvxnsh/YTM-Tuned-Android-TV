@@ -44,9 +44,20 @@
         <p id="queue-help" class="muted" hidden>Drag a handle to move a track. With a keyboard, focus the handle and use ↑ or ↓.</p>
         <p id="queue-empty">Nothing queued yet.</p>
         <ul id="queue-items" class="items"></ul>
+      </section>
+      <section id="playlists" hidden>
+        <h1>Import playlists</h1>
+        <form id="youtube-import" class="import-playlist">
+          <label for="playlist-link">YouTube or YouTube Music</label>
+          <p class="muted">Paste a public or unlisted playlist link. The first 200 tracks are saved to the TV.</p>
+          <input id="playlist-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste playlist link" maxlength="512" required>
+          <button type="submit">Save to TV Library</button>
+          <p id="youtube-import-status" role="status"></p>
+        </form>
         <details class="import-playlist">
           <summary>Import a Spotify playlist</summary>
           <p>Choose a playlist JSON file from your Spotify account-data export.</p>
+          <p><a href="https://support.spotify.com/article/understanding-your-data/" target="_blank" rel="noopener noreferrer">Get your Spotify export</a></p>
           <input id="playlist-file" type="file" accept=".json,application/json">
           <select id="playlist-choice" aria-label="Playlist" hidden></select>
           <button id="playlist-match" type="button" hidden>Find matches</button>
@@ -83,6 +94,7 @@
       <nav aria-label="Companion">
         <button data-view="search"><span aria-hidden="true">⌕</span>Search</button>
         <button data-view="queue"><span aria-hidden="true">≡</span>Queue</button>
+        <button data-view="playlists"><span aria-hidden="true">⇣</span>Playlists</button>
         <button data-view="playing"><span aria-hidden="true">♪</span>Now playing</button>
       </nav>
     </footer>

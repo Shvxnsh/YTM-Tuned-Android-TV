@@ -21,3 +21,13 @@ The phone slider and the TV remote both control Android media volume. Android ap
 Build 29 upgraded the Croma preview. A device test changed app volume to 25% and restored the original 93%. A loopback test paired two named devices, revoked one independently, and verified volume command bounds.
 
 Build 30 upgraded the Croma and uses a shared Android media volume. The same device reported 25% after a phone command and 26% after the TV remote volume key. The three-device cap and selective removal passed the loopback test.
+
+## Import playlists
+
+On the TV, open **Settings → Account → Import with phone**. The pairing QR opens **Playlists** in the phone browser after approval. A paired phone can open the same tab directly.
+
+- Paste a public or unlisted YouTube or YouTube Music playlist link to save up to 200 playable tracks.
+- Open **Import a Spotify playlist** to select a playlist JSON file from your Spotify account-data export. Review the YouTube Music matches before saving.
+- Open **Library → Playlists → Imported playlists** on the TV to play a saved list.
+
+The Croma accepted an eight-track public YouTube playlist through the companion. The Spotify export matcher returned a playable result for a sample track. The pairing and playlist-link validation tests passed.

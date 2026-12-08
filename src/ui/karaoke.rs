@@ -711,12 +711,15 @@ fn joining_script(s: &str) -> bool {
     s.chars().any(|c| matches!(c as u32, 0x0600..=0x06FF | 0x0700..=0x074F | 0x0750..=0x077F | 0x0780..=0x07BF | 0x0840..=0x085F | 0x08A0..=0x08FF | 0x1800..=0x18AF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
-fn devanagari(text: &str) -> bool {
-    text.chars().any(|c| matches!(c, '\u{0900}'..='\u{097f}' | '\u{a8e0}'..='\u{a8ff}'))
+/// Keep timed parts and combining marks together for these Indic scripts.
+fn needs_indic_shaping(text: &str) -> bool {
+    text.chars().any(|c| matches!(c,
+        '\u{0900}'..='\u{097f}' | '\u{0a00}'..='\u{0a7f}' | '\u{a8e0}'..='\u{a8ff}'
+    ))
 }
 
 fn shape_word(mut parts: Vec<Tok>) -> Vec<Tok> {
-    if parts.len() < 2 || !parts.iter().any(|part| devanagari(&part.text)) {
+    if parts.len() < 2 || !parts.iter().any(|part| needs_indic_shaping(&part.text)) {
         return parts;
     }
     let mut first = parts.remove(0);
@@ -753,7 +756,7 @@ fn flow(fonts: &mut FontsView<'_>, toks: Vec<Tok>, font: &FontId, max_w: f32, li
     // spaces to break at) is split into its characters, sharing its time, so it can wrap.
     let toks = toks.into_iter().flat_map(|t| {
         // Not right-to-left words either: their letters, laid out one by one, would read backwards.
-        if t.space || devanagari(&t.text) || joining_script(&t.text) || crate::bidi::has_rtl(&t.text) || t.text.chars().count() < 2 || text_size(fonts, &t.text, font).x <= max_w {
+        if t.space || needs_indic_shaping(&t.text) || joining_script(&t.text) || crate::bidi::has_rtl(&t.text) || t.text.chars().count() < 2 || text_size(fonts, &t.text, font).x <= max_w {
             return vec![t];
         }
         let n = t.text.chars().count();
@@ -787,8 +790,9 @@ fn flow(fonts: &mut FontsView<'_>, toks: Vec<Tok>, font: &FontId, max_w: f32, li
                 let text: String = toks.iter().map(|t| t.text.as_str()).collect();
                 let long = text.chars().count() > LONG_GROUP_CHARS;
                 let rtl_group = crate::bidi::has_rtl(&text);
-                let letters = !devanagari(&text) && !joining_script(&text) && !rtl_group;
-                let spacing = if devanagari(&text) { 0.0 } else { spacing };
+                let indic = needs_indic_shaping(&text);
+                let letters = !indic && !joining_script(&text) && !rtl_group;
+                let spacing = if indic { 0.0 } else { spacing };
                 let sizes: Vec<Vec2> = toks.iter().map(|t| text_size(fonts, &t.text, font) + vec2(spacing * t.text.chars().count() as f32, 0.0)).collect();
                 let w: f32 = sizes.iter().map(|s| s.x).sum();
                 let sp = if pending_space { space_w } else { 0.0 };
@@ -3838,16 +3842,18 @@ mod tests {
     }
 
     #[test]
-    fn devanagari_timed_parts_stay_in_one_shaping_run() {
-        let mut words = shape_word(vec![
-            Tok { text: "क्".into(), start: 1.0, dur: 0.2, bg: false, space: false },
-            Tok { text: "रि".into(), start: 1.2, dur: 0.3, bg: false, space: false },
-        ]);
-        assert_eq!(words.len(), 1);
-        let word = words.remove(0);
-        assert_eq!(word.text, "क्रि");
-        assert_eq!(word.start, 1.0);
-        assert!((word.dur - 0.5).abs() < 1e-6);
+    fn indic_timed_parts_stay_in_one_shaping_run() {
+        for (first, second, expected) in [("क्", "रि", "क्रि"), ("ਪਿੱ", "ਛੇ", "ਪਿੱਛੇ")] {
+            let words = shape_word(vec![
+                Tok { text: first.into(), start: 1.0, dur: 0.2, bg: false, space: false },
+                Tok { text: second.into(), start: 1.2, dur: 0.3, bg: false, space: false },
+            ]);
+            assert_eq!(words.len(), 1);
+            let word = &words[0];
+            assert_eq!(word.text, expected);
+            assert_eq!(word.start, 1.0);
+            assert!((word.dur - 0.5).abs() < 1e-6);
+        }
     }
 
     #[test]

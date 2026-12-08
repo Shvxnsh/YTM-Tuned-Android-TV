@@ -1772,8 +1772,15 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
         ui.add_space(10.0);
         widgets::note(ui, crate::tr!("nav-library-sign-in"), egui::TextStyle::Body.resolve(ui.style()), theme::text_dim());
         ui.add_space(12.0);
-        if pill(ui, crate::tr!("settings-sign-in-with-google"), Some(icon::CIRCLE_USER), true).clicked() {
-            app.start_sign_in(ui.ctx());
+        let tv = super::tv_layout(ui.ctx().content_rect());
+        let label = if tv { tr!("tv-account-options") } else { tr!("settings-sign-in-with-google") };
+        if pill(ui, label, Some(icon::CIRCLE_USER), true).clicked() {
+            if tv {
+                settings_open(app, SettingsTab::Account);
+                app.actions.push(Action::Go(Page::Settings));
+            } else {
+                app.start_sign_in(ui.ctx());
+            }
         }
         return;
     }
@@ -2586,6 +2593,11 @@ fn settings_search(app: &mut App, ui: &mut Ui) {
 
 /// Settings › Account: signing in and out, and which channel to use.
 fn settings_account(app: &mut App, ui: &mut Ui) {
+    let tv = super::tv_layout(ui.ctx().content_rect());
+    #[cfg(target_os = "android")]
+    if tv && !filtering() {
+        super::phone_companion::playlist_panel(app, ui);
+    }
     let busy = app.signing_in.load(Ordering::Relaxed);
     let (mut sign_in, mut sign_out) = (false, false);
     // Asked again now and then while Settings shows: a failed ask, or a channel made since.
@@ -2609,13 +2621,21 @@ fn settings_account(app: &mut App, ui: &mut Ui) {
                 });
             }
         } else {
-            setting_row(ui, tr!("settings-not-signed-in"), Some(tr!("settings-not-signed-in-desc")), |ui| {
+            let desc = if tv { tr!("tv-youtube-sign-in-desc") } else { tr!("settings-not-signed-in-desc") };
+            let title = if tv { "YouTube Music" } else { tr!("settings-not-signed-in") };
+            setting_row(ui, title, Some(desc), |ui| {
                 if busy {
                     widgets::loader(ui);
                 } else {
-                    sign_in = pill(ui, tr!("settings-sign-in-with-google"), Some(icon::CIRCLE_USER), true).clicked();
+                    let label = if tv { tr!("tv-youtube-sign-in") } else { tr!("settings-sign-in-with-google") };
+                    sign_in = pill(ui, label, Some(icon::CIRCLE_USER), !tv).clicked();
                 }
             });
+        }
+        #[cfg(target_os = "android")]
+        if tv {
+            divider(ui);
+            super::transfer::tv_spotify_account(app, ui);
         }
     });
     if busy && !filtering() {

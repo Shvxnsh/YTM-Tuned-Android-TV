@@ -2,7 +2,7 @@
 
 A remote-first Android TV edition of ytm-rs. **Made by Airious.**
 
-[Latest build · Build 31 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-31) · [Install and remote guide](docs/ANDROID-TV.md) · [Design ideas](docs/TV-ROADMAP.md)
+[Latest build · Build 33 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-33) · [Install and remote guide](docs/ANDROID-TV.md) · [Design ideas](docs/TV-ROADMAP.md)
 
 | Browse with the top player | Full-screen synchronized lyrics |
 | --- | --- |
@@ -15,21 +15,22 @@ A remote-first Android TV edition of ytm-rs. **Made by Airious.**
 3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
 4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
 
-**Direct APK for Build 31 preview (ARM32)**
+**Direct APK for Build 33 preview (ARM32)**
 
 ```text
-https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-31/ytm-rs-android-tv-arm32-build-31.apk
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-33/ytm-rs-android-tv-arm32-build-33.apk
 ```
 
-[Build 31 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-31) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
+[Build 33 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-33) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
 
-## Build 31 preview
+## Build 33 preview
 
-Build 31 gives YTM Tuned a new launcher icon and a wordmark-free TV sidebar. The TV queue uses the earlier artwork rows. In the phone browser, open **Queue** and drag a handle to rearrange upcoming tracks. The preview is signed for ARM32 and upgrades the existing Croma builds.
+- **Playlists from your phone.** Open **Settings → Account → Import with phone**. Paste a public or unlisted YouTube playlist link, or import a playlist file from your Spotify account-data export. Saved lists appear in the TV Library.
+- **Account options.** YouTube Music and Spotify sign-in are together in **Settings → Account**. Phone playlist import works while signed out of both services.
+- **Punjabi lyrics.** An included Gurmukhi font covers lyrics that previously showed missing-glyph boxes. Timed lyric parts stay together for shaping.
+- **Playback and queue.** Pair under **Search → Connect phone** for search and TV volume. Drag upcoming tracks in the phone browser’s **Queue** tab.
 
-Open **Search → Connect phone** on the TV to pair.
-
-![Build 31 Home on the Croma](docs/android-tv/screenshots/preview-build31-home.png)
+![Import with phone and provider sign-in options in the Croma's Account settings](docs/android-tv/screenshots/phone-playlist-account.png)
 
 ## Built for the remote
 

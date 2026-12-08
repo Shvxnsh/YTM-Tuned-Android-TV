@@ -25,6 +25,7 @@ const CSS: &str = include_str!("../assets/phone/companion.css");
 const JS: &str = include_str!("../assets/phone/companion.js");
 const MAX_RESULTS: usize = 24;
 pub const MAX_QUEUE: usize = 24;
+const MAX_YOUTUBE_IMPORT: usize = 200;
 pub const MAX_DEVICES: usize = 3;
 const PAIR_WINDOW: Duration = Duration::from_secs(120);
 
@@ -56,6 +57,8 @@ fn cover(thumbs: &[crate::model::Thumb], pixels: u32) -> Option<String> {
 pub struct ImportedPlaylist {
     pub name: String,
     pub tracks: Vec<Track>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub youtube_id: Option<String>,
 }
 
 #[derive(Default, Clone, Serialize)]
@@ -203,6 +206,18 @@ struct ImportSelection {
     indices: Vec<usize>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlaylistLink {
+    url: String,
+}
+
+#[derive(Serialize)]
+struct SavedPlaylist {
+    name: String,
+    count: usize,
+}
+
 struct Shared {
     api: Arc<crate::ytmapi::Api>,
     address: SocketAddrV4,
@@ -222,7 +237,7 @@ pub struct Companion {
     shared: Arc<Shared>,
     task: JoinHandle<()>,
     commands: mpsc::Receiver<Command>,
-    qr: Option<qrcodegen::QrCode>,
+    qr: Option<(qrcodegen::QrCode, qrcodegen::QrCode)>,
     last_sample: Option<Instant>,
 }
 
@@ -289,25 +304,26 @@ impl Companion {
         let mut pairing = self.shared.pairing.lock().unwrap();
         anyhow::ensure!(pairing.devices.len() < MAX_DEVICES, "Device limit reached");
         let code = uuid::Uuid::new_v4().simple().to_string();
-        let qr = qrcodegen::QrCode::encode_text(
-            &format!("http://{}/#pair={code}", self.shared.address),
-            qrcodegen::QrCodeEcc::Medium,
-        )
-        .map_err(|_| anyhow::anyhow!("Could not encode the pairing link"))?;
+        let url = format!("http://{}/#pair={code}", self.shared.address);
+        let encode = |url: &str| {
+            qrcodegen::QrCode::encode_text(url, qrcodegen::QrCodeEcc::Medium)
+                .map_err(|_| anyhow::anyhow!("Could not encode the pairing link"))
+        };
+        let qr = (encode(&url)?, encode(&format!("{url}&view=playlists"))?);
         pairing.pending = None;
         pairing.code = Some((code, Instant::now()));
         self.qr = Some(qr);
         Ok(())
     }
 
-    pub fn qr(&self) -> Option<&qrcodegen::QrCode> {
+    pub fn qr(&self, playlists: bool) -> Option<&qrcodegen::QrCode> {
         let pairing = self.shared.pairing.lock().unwrap();
         if pairing
             .code
             .as_ref()
             .is_some_and(|(_, start)| start.elapsed() < PAIR_WINDOW)
         {
-            return self.qr.as_ref();
+            return self.qr.as_ref().map(|(search, import)| if playlists { import } else { search });
         }
         None
     }
@@ -643,6 +659,12 @@ async fn route(request: Request<Incoming>, shared: Arc<Shared>) -> Reply {
             };
             import_tracks(&shared, token, import).await
         }
+        (&Method::POST, "/import/youtube") => {
+            let Some(link) = read_json::<PlaylistLink>(request).await else {
+                return empty(StatusCode::BAD_REQUEST);
+            };
+            import_youtube(&shared, bearer, &link.url).await
+        }
         (&Method::POST, "/queue/move") => {
             let Some(change) = read_json::<QueueMove>(request).await else {
                 return empty(StatusCode::BAD_REQUEST);
@@ -798,6 +820,7 @@ fn save_import(shared: &Shared, token: &str, selection: ImportSelection) -> Repl
     let playlist = ImportedPlaylist {
         name: pending.name.clone(),
         tracks,
+        youtube_id: None,
     };
     if shared.commands.try_send(Command::Import(playlist)).is_err() {
         return empty(StatusCode::TOO_MANY_REQUESTS);
@@ -805,6 +828,56 @@ fn save_import(shared: &Shared, token: &str, selection: ImportSelection) -> Repl
     *draft = None;
     (shared.wake)();
     empty(StatusCode::ACCEPTED)
+}
+
+fn shared_playlist_id(url: &str) -> Option<String> {
+    use crate::link::Link;
+    if url.len() > 512 {
+        return None;
+    }
+    let id = match crate::link::parse(url)? {
+        Link::Page(Target::Playlist(id)) | Link::Song { list: Some(id), .. } => id,
+        _ => return None,
+    };
+    // Only user-created shared playlists. Library and history have account-specific IDs.
+    (id.starts_with("PL") && (3..=128).contains(&id.len())).then_some(id)
+}
+
+async fn import_youtube(shared: &Shared, bearer: Option<&str>, url: &str) -> Reply {
+    let Some(id) = shared_playlist_id(url) else {
+        return empty(StatusCode::BAD_REQUEST);
+    };
+    let Ok(_slot) = shared.import_slot.try_acquire() else {
+        return empty(StatusCode::TOO_MANY_REQUESTS);
+    };
+    let result = tokio::time::timeout(
+        Duration::from_secs(12),
+        crate::ytm::playlist(&shared.api, &id, false, Some(MAX_YOUTUBE_IMPORT)),
+    )
+    .await;
+    let Ok(Ok(mut playlist)) = result else {
+        return empty(StatusCode::BAD_GATEWAY);
+    };
+    if !authorized(shared, bearer) {
+        return empty(StatusCode::UNAUTHORIZED);
+    }
+    if shared.hide_explicit.load(Ordering::Relaxed) {
+        playlist.tracks.retain(|track| !track.explicit);
+    }
+    if playlist.tracks.is_empty() {
+        return empty(StatusCode::NOT_FOUND);
+    }
+    let name = playlist.title.trim().chars().take(100).collect::<String>();
+    let summary = SavedPlaylist {
+        name: name.clone(),
+        count: playlist.tracks.len(),
+    };
+    let command = Command::Import(ImportedPlaylist { name, tracks: playlist.tracks, youtube_id: Some(id) });
+    if shared.commands.try_send(command).is_err() {
+        return empty(StatusCode::TOO_MANY_REQUESTS);
+    }
+    (shared.wake)();
+    json(&summary)
 }
 
 #[derive(Deserialize)]
@@ -992,6 +1065,22 @@ fn command(shared: &Shared, action: Action, bearer: Option<&str>) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_playlist_import_accepts_only_supported_links() {
+        let link = "https://music.youtube.com/playlist?list=PLexample&si=share";
+        assert_eq!(shared_playlist_id(link).as_deref(), Some("PLexample"));
+        let link = "https://youtu.be/lYBUbBu4W08?list=PLexample";
+        assert_eq!(shared_playlist_id(link).as_deref(), Some("PLexample"));
+        for link in [
+            "https://music.youtube.com/playlist?list=FEmusic_liked_videos",
+            "https://www.youtube.com/playlist?list=WL",
+            "https://youtube.com.example.com/playlist?list=PLexample",
+            "https://youtu.be/lYBUbBu4W08",
+        ] {
+            assert_eq!(shared_playlist_id(link), None);
+        }
+    }
 
     #[tokio::test]
     async fn pairing_gates_commands_and_state() {

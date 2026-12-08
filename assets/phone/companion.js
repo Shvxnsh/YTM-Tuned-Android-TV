@@ -3,6 +3,7 @@
 const byId = id => document.getElementById(id);
 const storageKey = "ytm-tuned-companion";
 let token = localStorage.getItem(storageKey);
+const views = ["search", "queue", "playlists", "playing"];
 let view = "search";
 let category = "songs";
 let revision;
@@ -48,7 +49,7 @@ function pairing(message) {
   byId("pair-message").textContent = message;
   byId("pairing").hidden = false;
   byId("controls").hidden = true;
-  for (const name of ["search", "queue", "playing"]) byId(name).hidden = true;
+  for (const name of views) byId(name).hidden = true;
   status("Disconnected");
   refreshProgress();
 }
@@ -56,7 +57,7 @@ function select(name) {
   if (!token) return;
   cancelQueueDrag();
   view = name;
-  for (const item of ["search", "queue", "playing"]) byId(item).hidden = item !== view;
+  for (const item of views) byId(item).hidden = item !== view;
   for (const button of document.querySelectorAll("[data-view]")) {
     if (button.dataset.view === view) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
@@ -385,6 +386,29 @@ document.addEventListener("visibilitychange", () => {
 let exportPlaylists = [];
 let matching = false;
 
+byId("youtube-import").onsubmit = async event => {
+  event.preventDefault();
+  const input = byId("playlist-link");
+  const button = event.submitter;
+  const status = byId("youtube-import-status");
+  button.disabled = true;
+  status.textContent = "Reading playlist…";
+  try {
+    const saved = await api("/import/youtube", { url: input.value.trim() });
+    status.textContent = "Saved “" + saved.name + "” (" + saved.count + " tracks) in TV Library.";
+    input.value = "";
+  } catch (error) {
+    const messages = {
+      400: "Paste a link to a YouTube or YouTube Music playlist.",
+      404: "This playlist had no playable tracks.",
+      429: "The TV is working on another import. Try again in a moment.",
+    };
+    status.textContent = messages[error.status] || "Couldn’t load this playlist. Check the link and its sharing settings.";
+  } finally {
+    button.disabled = false;
+  }
+};
+
 function importStatus(text) { byId("playlist-status").textContent = text; }
 
 byId("playlist-file").onchange = async event => {
@@ -492,10 +516,10 @@ byId("playlist-save").onclick = async () => {
   }
 };
 
-function connected() {
+function connected(initialView) {
   byId("pairing").hidden = true;
   byId("controls").hidden = false;
-  select("search");
+  select(initialView);
   watchState();
 }
 
@@ -507,9 +531,11 @@ byId("volume").onchange = event => {
 };
 
 function start() {
-  const code = new URLSearchParams(location.hash.slice(1)).get("pair");
+  const link = new URLSearchParams(location.hash.slice(1));
+  const code = link.get("pair");
+  const initialView = link.get("view") === "playlists" ? "playlists" : "search";
   if (!code) {
-    if (token) connected();
+    if (token) connected(initialView);
     else pairing("Scan the code from Connect phone on your TV.");
     return;
   }
@@ -526,7 +552,7 @@ function start() {
       token = await api("/pair", { code, name: byId("device-name").value.trim() });
       localStorage.setItem(storageKey, token);
       revision = undefined;
-      connected();
+      connected(initialView);
     } catch {
       pairing("Open Connect phone on the TV and scan a new code.");
     }

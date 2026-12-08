@@ -9,23 +9,23 @@
 3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
 4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
 
-**Direct APK for Build 31 preview (ARM32)**
+**Direct APK for Build 33 preview (ARM32)**
 
 ```text
-https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-31/ytm-rs-android-tv-arm32-build-31.apk
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-33/ytm-rs-android-tv-arm32-build-33.apk
 ```
 
-[Build 31 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-31) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
+[Build 33 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-33) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
 
 ### From a computer or file manager
 
-Download `ytm-rs-android-tv-arm32-build-31.apk` and its checksum. Install through a file manager or run the command below. [Build 31 release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-31)
+Download `ytm-rs-android-tv-arm32-build-33.apk` and its checksum. Install through a file manager or run the command below. [Build 33 release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-33)
 
 ```sh
-adb install -r ytm-rs-android-tv-arm32-build-31.apk
+adb install -r ytm-rs-android-tv-arm32-build-33.apk
 ```
 
-Build 31 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing installation that uses the same signing key.
+Build 33 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing installation that uses the same signing key.
 
 ## Remote
 
@@ -39,6 +39,15 @@ Build 31 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing install
 | Settings | Right enters the options pane. Up and Down move through options. From the leftmost option, Left returns to categories. |
 
 To reorder upcoming tracks, pair your phone under **Search → Connect phone**. Open **Queue** in the phone browser and drag the handle beside a track.
+
+## Import playlists from your phone
+
+Select **Settings → Account → Import with phone**, scan the QR code, and approve the phone on the TV. If your phone is already paired, open **Playlists** in its companion tab.
+
+- Paste a public or unlisted YouTube or YouTube Music playlist link and select **Save to TV Library**. The app imports up to 200 playable tracks per playlist.
+- For Spotify, open **Import a Spotify playlist**, choose a playlist JSON file from your Spotify account-data export, and review the matches before saving.
+
+Find the saved playlists under **Library → Playlists → Imported playlists**. The separate YouTube Music and Spotify sign-in buttons in **Settings → Account** open the provider pages on the TV.
 
 ## Build and signing
 

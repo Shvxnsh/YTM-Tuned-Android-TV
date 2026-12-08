@@ -606,6 +606,15 @@ phone-approve-device = { $name } is waiting for approval.
 phone-add = Add another phone
 phone-remove = Remove
 phone-stop = Stop phone companion
+phone-playlists-title = Import playlists
+phone-playlists-description = Bring over a shared YouTube playlist or a Spotify playlist export using your phone.
+phone-playlists-connect = Import with phone
+phone-playlists-connected = On your paired phone, open the Playlists tab.
+tv-account-options = Account options
+tv-youtube-sign-in = Sign in on TV
+tv-youtube-sign-in-desc = The Google sign-in page opens on this TV for your full YouTube Music library.
+tv-spotify-sign-in = Sign in to Spotify on TV
+tv-spotify-sign-in-desc = Opens Spotify’s sign-in page on this TV. For playlist exports, use Playlists in the phone companion.
 
 tv-recommendations = Recommendations
 tv-play-radio = Play mix

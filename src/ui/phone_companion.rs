@@ -8,12 +8,20 @@ use super::{Action, App, widgets};
 use crate::phone_companion::{Command, Companion, MAX_QUEUE, Playback, QueueMove, Song};
 
 pub(super) fn panel(app: &mut App, ui: &mut Ui) {
+    pairing_panel(app, ui, false);
+}
+
+pub(super) fn playlist_panel(app: &mut App, ui: &mut Ui) {
+    pairing_panel(app, ui, true);
+}
+
+fn pairing_panel(app: &mut App, ui: &mut Ui, playlists: bool) {
     if !super::tv_layout(ui.ctx().content_rect()) {
         return;
     }
     ui.group(|ui| {
-        ui.heading(tr!("phone-title"));
-        ui.label(tr!("phone-description"));
+        ui.heading(if playlists { tr!("phone-playlists-title") } else { tr!("phone-title") });
+        ui.label(if playlists { tr!("phone-playlists-description") } else { tr!("phone-description") });
         if let Some(companion) = &mut app.phone_companion {
             let devices = companion.devices();
             if !devices.is_empty() {
@@ -35,7 +43,7 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui) {
                     companion.approve();
                     ui.ctx().request_repaint();
                 }
-            } else if let Some(qr) = companion.qr() {
+            } else if let Some(qr) = companion.qr(playlists) {
                 ui.horizontal(|ui| {
                     draw_qr(ui, qr);
                     ui.label(tr!("phone-scan"));
@@ -47,10 +55,13 @@ pub(super) fn panel(app: &mut App, ui: &mut Ui) {
                 ui.ctx().request_repaint();
                 ui.ctx().request_repaint_after(Duration::from_secs(120));
             }
+            if playlists && !devices.is_empty() {
+                ui.label(tr!("phone-playlists-connected"));
+            }
             if widgets::pill(ui, tr!("phone-stop"), None, false).clicked() {
                 app.phone_companion = None;
             }
-        } else if widgets::pill(ui, tr!("phone-connect"), None, true).clicked() {
+        } else if widgets::pill(ui, if playlists { tr!("phone-playlists-connect") } else { tr!("phone-connect") }, None, true).clicked() {
             let ctx = ui.ctx().clone();
             match Companion::start(
                 app.backend.api(),
@@ -174,7 +185,10 @@ impl App {
                     }
                 }
                 Command::Import(playlist) => {
-                    self.tv_imports.retain(|old| old.name != playlist.name);
+                    self.tv_imports.retain(|old| match &playlist.youtube_id {
+                        Some(id) => old.youtube_id.as_ref() != Some(id),
+                        None => old.youtube_id.is_some() || old.name != playlist.name,
+                    });
                     self.tv_imports.insert(0, playlist);
                     self.tv_imports.truncate(12);
                     self.toast(tr!("tv-import-saved"));
