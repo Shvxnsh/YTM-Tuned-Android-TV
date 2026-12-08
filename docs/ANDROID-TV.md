@@ -9,23 +9,23 @@
 3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
 4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
 
-**Direct APK for Build 27 (ARM32)**
+**Direct APK for Build 31 preview (ARM32)**
 
 ```text
-https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-27/ytm-rs-android-tv-arm32-build-27.apk
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-31/ytm-rs-android-tv-arm32-build-31.apk
 ```
 
-Check the [latest release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/latest) for newer builds and the APK checksum.
+[Build 31 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-31) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
 
 ### From a computer or file manager
 
-Download `ytm-rs-android-tv-arm32-build-27.apk` and its checksum from [Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27). Install through a file manager or run:
+Download `ytm-rs-android-tv-arm32-build-31.apk` and its checksum. Install through a file manager or run the command below. [Build 31 release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-31)
 
 ```sh
-adb install -r ytm-rs-android-tv-arm32-build-27.apk
+adb install -r ytm-rs-android-tv-arm32-build-31.apk
 ```
 
-Build 27 uses package ID `org.ytmrs.tv.rebuild`. It updates the matching signed TV preview without clearing data. APKs from the original fork may have a different package ID or signing key.
+Build 31 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing installation that uses the same signing key.
 
 ## Remote
 
@@ -33,9 +33,12 @@ Build 27 uses package ID `org.ytmrs.tv.rebuild`. It updates the matching signed 
 | --- | --- |
 | Browse | Left returns to the rail at the edge of a shelf. Right moves across a shelf. Up and Down move between rows and reveal the focused item. |
 | Top player | Select the track card to open Now Playing, or use Previous, Play/Pause, and Next. |
+| Queue | Open Queue from Now Playing. Move Right from the playback controls to enter the list, then use Up or Down to browse the artwork rows. |
 | Lyrics | Open Lyrics from the rail or Now Playing. Move Right from the playback controls to the lyrics. Up and Down browse lines. Select a timed line to seek. Use Resume autoscroll to return to live lyrics. |
 | Seek | Select the timeline to adjust it. Left or Right changes the position. Select or Back exits adjustment. |
 | Settings | Right enters the options pane. Up and Down move through options. From the leftmost option, Left returns to categories. |
+
+To reorder upcoming tracks, pair your phone under **Search → Connect phone**. Open **Queue** in the phone browser and drag the handle beside a track.
 
 ## Build and signing
 
