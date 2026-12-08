@@ -36,6 +36,8 @@ mod pace;
 mod pages;
 mod palette;
 mod playback;
+#[cfg(target_os = "android")]
+mod phone_companion;
 mod queue;
 mod ratings;
 mod responses;
@@ -472,6 +474,8 @@ pub struct App {
     artist_pics: HashMap<String, Option<crate::discord::Badge>>,
     /// Local WebSocket for a Stream Deck plugin. Off until Connections enables it.
     remote: crate::remote::Remote,
+    #[cfg(target_os = "android")]
+    phone_companion: Option<crate::phone_companion::Companion>,
     remote_enabled: bool,
     /// The Last.fm account scrobbles go to; a sign-in in progress and its outcome.
     lastfm_user: Option<String>,
@@ -543,6 +547,22 @@ pub struct App {
     /// How long until the check after that, doubling each time up to [`ONLINE_WAIT_MOST`].
     online_wait: f64,
     search_text: String,
+    #[cfg(target_os = "android")]
+    tv_history: Vec<Track>,
+    #[cfg(target_os = "android")]
+    tv_history_generation: Option<u64>,
+    #[cfg(target_os = "android")]
+    tv_recent_searches: Vec<String>,
+    #[cfg(target_os = "android")]
+    tv_explore_requested: bool,
+    #[cfg(target_os = "android")]
+    tv_dim: bool,
+    #[cfg(target_os = "android")]
+    tv_album_transitions: bool,
+    #[cfg(target_os = "android")]
+    tv_transition_secs: Option<u32>,
+    #[cfg(target_os = "android")]
+    tv_imports: Vec<crate::phone_companion::ImportedPlaylist>,
     /// What was typed, the search terms for it, and the songs, artists and albums it
     /// most likely means.
     suggestions: (String, Vec<crate::ytm::Suggestion>, Vec<Card>),
@@ -1092,6 +1112,8 @@ impl App {
             discord_prefs: get("discord").and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default(),
             artist_pics: HashMap::new(),
             remote: crate::remote::Remote::new(),
+            #[cfg(target_os = "android")]
+            phone_companion: None,
             remote_enabled,
             lastfm_user: crate::lastfm::user(),
             lastfm_busy: Default::default(),
@@ -1130,6 +1152,24 @@ impl App {
             online_check: None,
             online_wait: ONLINE_WAIT_FIRST,
             search_text: String::new(),
+            #[cfg(target_os = "android")]
+            tv_history: get("tv_history").and_then(|j| serde_json::from_str::<Vec<Track>>(&j).ok())
+                .unwrap_or_default().into_iter().take(20).collect(),
+            #[cfg(target_os = "android")]
+            tv_history_generation: None,
+            #[cfg(target_os = "android")]
+            tv_recent_searches: get("tv_recent_searches").and_then(|j| serde_json::from_str::<Vec<String>>(&j).ok())
+                .unwrap_or_default().into_iter().take(5).collect(),
+            #[cfg(target_os = "android")]
+            tv_explore_requested: false,
+            #[cfg(target_os = "android")]
+            tv_dim: false,
+            #[cfg(target_os = "android")]
+            tv_album_transitions: get("tv_album_transitions").as_deref() == Some("1"),
+            #[cfg(target_os = "android")]
+            tv_transition_secs: None,
+            #[cfg(target_os = "android")]
+            tv_imports: get("tv_imports").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
             suggestions: Default::default(),
             suggest_sel: None,
             suggest_round: 0,
@@ -1645,7 +1685,7 @@ impl App {
             }
             Page::Explore => Some(Req::Explore(self.preferred_artist_ids())),
             Page::Mood(p) if self.mood.as_ref().is_none_or(|m| &m.params != p) => Some(Req::Mood(p.clone())),
-            Page::Search(q) if self.search.as_ref().is_none_or(|s| &s.query != q) => Some(Req::Search(q.clone())),
+            Page::Search(q) if !q.is_empty() && self.search.as_ref().is_none_or(|s| &s.query != q) => Some(Req::Search(q.clone())),
             Page::Album(id) | Page::Playlist(id) => {
                 self.visit_list(id, matches!(self.page, Page::Album(_)));
                 None
@@ -1941,8 +1981,10 @@ impl eframe::App for App {
         self.sync_look();
         self.pump(ctx, now);
         #[cfg(target_os = "android")]
-        mobile::take_search(self);
+        mobile::take_search(self, ctx);
         self.sync_sleep();
+        #[cfg(target_os = "android")]
+        self.sync_tv_transition();
         self.sync_staged();
         // A sorted playlist that loads again in a while, for its new order.
         if let Some(t) = self.sorting.values().filter_map(lists::SortWait::due).reduce(f64::min) {
@@ -2000,7 +2042,7 @@ impl eframe::App for App {
         }
         #[cfg(target_os = "android")]
         for _ in 0..crate::android::take_back_requests() {
-            mobile::system_back(self, ctx);
+            if self.tv_dim { self.tv_dim = false; } else { mobile::system_back(self, ctx); }
         }
         jam::tick(self);
         self.poll_offline_play();
@@ -2062,6 +2104,15 @@ impl eframe::App for App {
             self.restore_art();
         }
         self.sync_remote(ctx);
+        #[cfg(target_os = "android")]
+        {
+            if tv_layout(ctx.content_rect()) && (self.audio.volume() - 1.0).abs() > f32::EPSILON
+                && crate::android::media_volume(None).is_ok()
+            {
+                self.audio.set_volume(1.0);
+            }
+            self.sync_phone_companion(ctx);
+        }
         self.sync_tempo();
         self.sync_discord(ctx);
         self.sync_song_notification(ctx);
@@ -2126,6 +2177,11 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(target_os = "android")]
+        if self.tv_dim {
+            ui.painter().rect_filled(ctx.content_rect(), 0.0, Color32::from_rgb(3, 2, 2));
+            return;
+        }
         #[cfg(target_os = "android")]
         let first_android_ui = {
             static FIRST_ANDROID_UI: std::sync::OnceLock<()> = std::sync::OnceLock::new();
@@ -2623,6 +2679,11 @@ impl eframe::App for App {
         dev::dev_script(ctx, raw);
         #[cfg(target_os = "android")]
         {
+            if self.tv_dim && raw.events.iter().any(|event| matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::PointerButton { pressed: true, .. })) {
+                self.tv_dim = false;
+                raw.events.clear();
+                ctx.request_repaint();
+            }
             android_tv::raw_input(self, ctx, raw);
             crate::android::apply_safe_area(ctx, raw);
             raw.events.retain(|event| {
@@ -2676,6 +2737,13 @@ impl eframe::App for App {
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        #[cfg(target_os = "android")]
+        {
+            storage.set_string("tv_album_transitions", if self.tv_album_transitions { "1" } else { "0" }.into());
+            storage.set_string("tv_imports", serde_json::to_string(&self.tv_imports).unwrap_or_default());
+            storage.set_string("tv_history", serde_json::to_string(&self.tv_history).unwrap_or_default());
+            storage.set_string("tv_recent_searches", serde_json::to_string(&self.tv_recent_searches).unwrap_or_default());
+        }
         // Where eframe reads it back from, before it sizes the window: the saved size is
         // in points at this zoom. Everything else in egui's memory starts fresh.
         storage.set_string("egui", format!("(options:(zoom_factor:{:?}))", self.zoom));

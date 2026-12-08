@@ -76,6 +76,22 @@ pub(super) fn with_activity<T>(f: impl FnOnce(&mut JNIEnv<'_>, &JObject<'_>) -> 
     Ok(result?)
 }
 
+/// Read or set STREAM_MUSIC, which is also controlled by the TV's physical remote.
+pub fn media_volume(percent: Option<u8>) -> anyhow::Result<u8> {
+    with_activity(|env, activity| {
+        let service = env.new_string("audio")?;
+        let audio = env.call_method(activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &[JValue::Object(&service)])?.l()?;
+        let stream = JValue::Int(3); // AudioManager.STREAM_MUSIC
+        let max = env.call_method(&audio, "getStreamMaxVolume", "(I)I", &[stream])?.i()?.max(1);
+        if let Some(percent) = percent {
+            let index = (i32::from(percent.min(100)) * max + 50) / 100;
+            env.call_method(&audio, "setStreamVolume", "(III)V", &[stream, JValue::Int(index), JValue::Int(0)])?;
+        }
+        let index = env.call_method(&audio, "getStreamVolume", "(I)I", &[stream])?.i()?;
+        Ok(((100 * index.clamp(0, max) + max / 2) / max) as u8)
+    })
+}
+
 fn string_method(method: &str) -> Option<String> {
     with_activity(|env, activity| {
         let value = JString::from(env.call_method(activity, method, "()Ljava/lang/String;", &[])?.l()?);

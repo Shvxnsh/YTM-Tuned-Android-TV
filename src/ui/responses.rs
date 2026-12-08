@@ -135,6 +135,15 @@ impl App {
             self.left_from = self.current().map(|t| t.id.clone());
         }
         let started = self.audio.status.started(self.generation);
+        #[cfg(target_os = "android")]
+        if started && super::tv_layout(ctx.content_rect()) && self.tv_history_generation != Some(self.generation)
+            && let Some(track) = self.current().cloned()
+        {
+            self.tv_history_generation = Some(self.generation);
+            self.tv_history.retain(|previous| previous.id != track.id);
+            self.tv_history.insert(0, track);
+            self.tv_history.truncate(20);
+        }
         // Loaded but held for audio focus counts as started: the spinner stops.
         #[cfg(target_os = "android")]
         let started = started || self.audio.status.prepared(self.generation);

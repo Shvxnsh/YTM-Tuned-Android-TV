@@ -21,6 +21,16 @@ A remote-first Android TV edition of ytm-rs. **Made by Airious.**
 https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-27/ytm-rs-android-tv-arm32-build-27.apk
 ```
 
+## Build 30 preview
+
+Build 30 adds a three-phone companion with shared TV media volume, a simpler Home, Hindi lyric improvements, and playlist-export import. The preview is signed for ARM32 and upgrades the existing Croma builds.
+
+```text
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-30/ytm-rs-android-tv-arm32-build-30.apk
+```
+
+Open **Search → Connect phone** on the TV to pair. See the release notes for validation and remaining device checks. [Build 30 preview](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-30)
+
 ## Built for the remote
 
 - Playback lives at the top while you browse. Up and Down move through shelves and bring the next card into view.

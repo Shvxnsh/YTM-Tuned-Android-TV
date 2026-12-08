@@ -1,5 +1,9 @@
 # Privacy
 
+## Android TV
+
+The phone companion is opt-in and accepts up to three devices that you approve on the TV. Pairing, playback state, and controls use the local network. Closing the companion invalidates its pairing credentials. The TV keeps listening history, recent searches, and imported playlist matches in app-private storage. When you select a Spotify playlist export in the companion, the phone sends the selected song titles and artists to the TV, which searches YouTube Music for matches. Android account credentials use the Android Keystore.
+
 ytm-rs has no accounts of its own and collects nothing about you. It only talks to the services below, and only for the features that need them:
 
 - **YouTube Music and Google** (`music.youtube.com`, `youtube.com`, `youtubei.googleapis.com`, `googlevideo.com`, `googleusercontent.com`, `accounts.google.com`) for browsing, playback, likes, playlists, uploads and sign-in. Your sign-in cookie stays on your PC, in Credential Manager, Keychain or your keyring.

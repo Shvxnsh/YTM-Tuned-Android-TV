@@ -699,6 +699,11 @@ impl App {
             }
         }
         if vol_up || vol_down {
+            #[cfg(target_os = "android")]
+            if super::tv_layout(ctx.content_rect()) && let Ok(current) = crate::android::media_volume(None) {
+                self.set_tv_volume(if vol_up { current.saturating_add(7).min(100) } else { current.saturating_sub(7) });
+                return;
+            }
             self.nudge_volume(vol_up);
         }
     }

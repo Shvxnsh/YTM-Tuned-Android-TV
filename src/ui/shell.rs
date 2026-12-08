@@ -2700,7 +2700,50 @@ fn playing_from(app: &mut App, ui: &mut Ui) {
 
 /// The whole queue, scrolled to the current song when it changes: the songs already
 /// played are above it. Shared by the drawer and now playing.
+#[cfg(target_os = "android")]
+fn tv_queue_list(app: &mut App, ui: &mut Ui) {
+    let start = app.queue.index.map_or(0, |index| index + 1);
+    autoplay_toggle(ui, &mut app.autoplay, 8.0, crate::tr!("ui-auto-similar"));
+    if start >= app.queue.entries.len() {
+        ui.label(crate::tr!("ui-empty-queue"));
+        return;
+    }
+    let last = app.queue.entries.len() - 1;
+    let can_edit = !app.jam.guest();
+    let row_height = 38.0;
+    super::vertical_scroll().id_salt("tv-queue").show_rows(ui, row_height, last + 1 - start, |ui, visible| {
+        for offset in visible {
+            let index = start + offset;
+            let entry = &app.queue.entries[index];
+            ui.push_id((index, &entry.track.id), |ui| {
+                ui.horizontal(|ui| {
+                    if widgets::pill(ui, &entry.track.title, None, false).clicked() {
+                        app.actions.push(Action::QueueJump(index));
+                    }
+                    if can_edit {
+                        let move_to = |gap| Action::QueueMove { from: index, gap, id: entry.track.id.clone(), entry: entry.jam_id().map(str::to_owned) };
+                        if index > start && widgets::icon_button(ui, icon::CHEVRON_UP, 16.0, crate::tr!("tv-queue-move-up"), false).clicked() {
+                            app.actions.push(move_to(index - 1));
+                        }
+                        if index < last && widgets::icon_button(ui, icon::CHEVRON_DOWN, 16.0, crate::tr!("tv-queue-move-down"), false).clicked() {
+                            app.actions.push(move_to(index + 2));
+                        }
+                        if widgets::icon_button(ui, icon::X, 16.0, crate::tr!("phone-remove"), false).clicked() {
+                            app.actions.push(Action::QueueRemove(index));
+                        }
+                    }
+                });
+            });
+        }
+    });
+}
+
 pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
+    #[cfg(target_os = "android")]
+    if super::tv_layout(ui.ctx().content_rect()) {
+        tv_queue_list(app, ui);
+        return;
+    }
     let rows = super::pages::Rows::new(app, ui.input(|i| i.time));
     let q = app.look().app.queue_look;
     let differs = q.thumb_radius.is_some() || q.radius.is_some() || q.pad.is_some() || q.hover_border.is_some() || q.image_zoom.is_some() || q.image_dim.is_some();

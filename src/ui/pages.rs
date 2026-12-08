@@ -78,7 +78,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
     }
     selection_bar(app, ui.ctx(), &page, out.inner_rect);
     // Infinite scroll on home: fetch the next shelves when nearing the bottom.
-    if page == Page::Home {
+    if page == Page::Home && !tv {
         let remaining = out.content_size.y - (out.state.clamped_offset().y + out.inner_rect.height());
         if let Some(h) = &mut app.home {
             // A failed fetch reports nothing (it's a quiet request): allow a retry later.
@@ -543,6 +543,11 @@ fn selection_bar(app: &mut App, ctx: &egui::Context, page: &Page, area: Rect) {
 // ------------------------------------------------------------------ home
 
 fn home(app: &mut App, ui: &mut Ui, now: f64) {
+    #[cfg(target_os = "android")]
+    if super::tv_layout(ui.ctx().content_rect()) {
+        tv_home(app, ui, now);
+        return;
+    }
     // A phone held upright: its own header and a sideways row of mood chips.
     let phone = super::phone_portrait(ui.ctx().content_rect());
     #[cfg(target_os = "android")]
@@ -636,6 +641,69 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
     }
     if loading_more {
         widgets::skeleton(ui, now, 1, CARD);
+    }
+}
+
+#[cfg(target_os = "android")]
+fn tv_home(app: &mut App, ui: &mut Ui, now: f64) {
+    if app.explore.is_none() && !app.tv_explore_requested {
+        app.tv_explore_requested = true;
+        app.backend.request(crate::backend::Req::Explore(Vec::new()));
+    }
+    let rows = Rows::new(app, now);
+    let quick = app.home.as_ref().and_then(|h| {
+        let index = crate::model::quick_picks(&h.shelves, app.locale.hl)?;
+        match &h.shelves[index].kind {
+            ShelfKind::Songs { tracks, .. } => tracks.iter().find(|track| rows.shows(track)),
+            _ => None,
+        }
+    });
+    let seed = app.tv_history.iter().find(|track| rows.shows(track)).or(quick)
+        .or_else(|| app.explore.as_ref().and_then(|e| e.top.iter().find(|track| rows.shows(track))));
+    page_title(ui, tr!("tv-recommendations"));
+    ui.add_space(6.0);
+    if let Some(track) = seed {
+        let palette = theme::lerp_color(Color32::from_rgb(29, 24, 22), app.accent_color(), 0.13);
+        egui::Frame::new().fill(palette).corner_radius(15.0).inner_margin(16.0).show(ui, |ui| {
+            ui.set_min_width((ui.available_width() - 32.0).max(180.0));
+            ui.horizontal(|ui| {
+                let (art, _) = ui.allocate_exact_size(vec2(95.0, 95.0), Sense::hover());
+                paint_cover(ui, art, &track.thumbs, 9.0, 1.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(&track.title).font(theme::bold(21.0)));
+                    ui.label(RichText::new(track.artist_line()).color(theme::text_dim()));
+                    if pill(ui, tr!("tv-play-radio"), None, true).clicked() {
+                        app.actions.push(Action::Radio(track.clone()));
+                    }
+                });
+            });
+        });
+    } else {
+        ui.label(tr!("tv-recommendations-empty"));
+    }
+    ui.add_space(18.0);
+    if app.tv_history.is_empty() {
+        page_title(ui, tr!("tv-recently-played"));
+        ui.label(tr!("tv-history-empty"));
+    } else {
+        song_grid(ui, &rows, &app.liked, &mut app.actions, "tv-recently-played", tr!("tv-recently-played"), None, &app.tv_history, 2, false);
+        if pill(ui, tr!("tv-clear-history"), None, false).clicked() {
+            app.tv_history.clear();
+        }
+    }
+    ui.add_space(18.0);
+    if let Some(explore) = &app.explore {
+        if explore.top.iter().any(|track| rows.shows(track)) {
+            song_grid(ui, &rows, &app.liked, &mut app.actions, "tv-trending", tr!("tv-trending"), None, &explore.top, 2, false);
+        } else {
+            card_row(ui, "tv-trending-charts", tr!("tv-trending"), &explore.charts, &mut app.actions);
+        }
+    }
+    if app.explore.as_ref().is_none_or(|e| e.charts.is_empty() && !e.top.iter().any(|track| rows.shows(track))) {
+        page_title(ui, tr!("tv-trending"));
+        if pill(ui, tr!("tv-retry-charts"), None, false).clicked() {
+            app.backend.request(crate::backend::Req::Explore(Vec::new()));
+        }
     }
 }
 
@@ -805,6 +873,27 @@ pub(super) fn page_title(ui: &mut Ui, title: &str) {
 // ------------------------------------------------------------------ search
 
 fn search(app: &mut App, ui: &mut Ui, q: &str, now: f64) {
+    #[cfg(target_os = "android")]
+    if super::tv_layout(ui.ctx().content_rect()) {
+        if widgets::pill(ui, tr!("phone-search-tv"), Some(icon::SEARCH), false).clicked() {
+            super::mobile::open_search(ui.ctx().clone());
+        }
+        ui.add_space(10.0);
+        super::phone_companion::panel(app, ui);
+        if !app.tv_recent_searches.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                for query in &app.tv_recent_searches {
+                    if pill(ui, query, None, false).clicked() {
+                        app.actions.push(Action::Go(Page::Search(query.clone())));
+                    }
+                }
+                if pill(ui, tr!("tv-clear-searches"), None, false).clicked() {
+                    app.tv_recent_searches.clear();
+                }
+            });
+        }
+        if q.is_empty() { return; }
+    }
     let pick = super::transfer::pick_banner(app, ui);
     if let Some(section) = app.search_all_shown() {
         search_all(app, ui, q, section, pick, now);
@@ -1665,6 +1754,19 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
         }
     });
     ui.add_space(12.0);
+    #[cfg(target_os = "android")]
+    if super::tv_layout(ui.ctx().content_rect()) && tab == LibTab::Playlists && !app.tv_imports.is_empty() {
+        page_title(ui, tr!("tv-imported-playlists"));
+        for playlist in &app.tv_imports {
+            ui.horizontal(|ui| {
+                if pill(ui, &playlist.name, Some(icon::PLAY), false).clicked() {
+                    app.actions.push(Action::PlayFound(playlist.tracks.clone(), 0));
+                }
+                ui.label(tr!("tv-import-count", count = playlist.tracks.len()));
+            });
+        }
+        ui.add_space(12.0);
+    }
     // Downloads are on this computer; the rest is the account's.
     if !app.logged_in && tab != LibTab::Downloads {
         ui.add_space(10.0);
@@ -2342,6 +2444,8 @@ fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
         SettingsTab::AppIcon => settings_app_icon(app, ui),
         SettingsTab::Account => settings_account(app, ui),
         SettingsTab::Connections => {
+            #[cfg(target_os = "android")]
+            super::phone_companion::panel(app, ui);
             settings_connections(app, ui);
             super::transfer::settings_section(app, ui);
         }
@@ -2381,10 +2485,20 @@ fn settings_nav(app: &mut App, ui: &mut Ui, chevrons: bool) {
     let mut pick = None;
     super::vertical_scroll().id_salt("settings-nav").auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
+        let tv = super::tv_layout(ui.ctx().content_rect());
+        let essentials = [SettingsTab::Themes, SettingsTab::Lyrics, SettingsTab::Playback, SettingsTab::Connections];
+        if tv {
+            for tab in essentials {
+                if settings_nav_row(ui, tab, tab == app.settings_tab && !filtering(), chevrons, accent).clicked() {
+                    pick = Some(tab);
+                }
+            }
+        }
         for (i, (group, tabs)) in SettingsTab::groups().into_iter().enumerate() {
             let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), if i == 0 { 24.0 } else { 34.0 }), Sense::hover());
             ui.painter().text(pos2(rect.left() + 10.0, rect.bottom() - 7.0), Align2::LEFT_BOTTOM, group, theme::semibold(12.0), theme::text_faint());
             for &tab in tabs {
+                if tv && essentials.contains(&tab) { continue; }
                 let selected = !chevrons && !filtering() && tab == app.settings_tab;
                 if settings_nav_row(ui, tab, selected, chevrons, accent).clicked() {
                     pick = Some(tab);
@@ -2560,6 +2674,15 @@ fn channel_picker(app: &mut App, ui: &mut Ui) {
 
 /// Settings › Playback.
 fn settings_playback(app: &mut App, ui: &mut Ui) {
+    #[cfg(target_os = "android")]
+    if super::tv_layout(ui.ctx().content_rect()) {
+        setting_row(ui, tr!("tv-album-transitions"), Some(tr!("tv-album-transitions-desc")), |ui| {
+            if toggle(ui, &mut app.tv_album_transitions, tr!("tv-album-transitions")).changed() {
+                app.set_gapless();
+                app.set_crossfade();
+            }
+        });
+    }
     settings_section(ui, tr!("settings-playback"), None, None, |ui| {
         setting_row(ui, tr!("settings-autoplay"), Some(tr!("settings-autoplay-desc")), |ui| {
             toggle(ui, &mut app.autoplay, tr!("settings-autoplay"));

@@ -10,8 +10,13 @@ use super::{Action, App, LibTab, NpTab, Page, widgets};
 
 static SEARCH: Mutex<Option<String>> = Mutex::new(None);
 
-pub(super) fn take_search(app: &mut App) {
+pub(super) fn take_search(app: &mut App, ctx: &egui::Context) {
     if let Some(query) = SEARCH.lock().unwrap().take() {
+        if super::tv_layout(ctx.content_rect()) {
+            app.tv_recent_searches.retain(|old| old != &query);
+            app.tv_recent_searches.insert(0, query.clone());
+            app.tv_recent_searches.truncate(5);
+        }
         app.search_text = query.clone();
         app.go(Page::Search(query));
     }

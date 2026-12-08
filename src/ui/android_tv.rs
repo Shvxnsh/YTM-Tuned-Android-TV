@@ -643,13 +643,13 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         let p = app.page.clone();
         nav_item(app, ui, "tv-home", crate::tr!("settings-home"), icon::HOUSE, matches!(p, Page::Home), Page::Home);
         nav_item(app, ui, "tv-explore", crate::tr!("nav-explore"), icon::COMPASS, matches!(p, Page::Explore | Page::Mood(_)), Page::Explore);
-        #[cfg(target_os = "android")]
-        {
-            let ctx = ui.ctx().clone();
-            nav_action(app, ui, "tv-search", crate::tr!("nav-search"), icon::SEARCH, matches!(p, Page::Search(_)), move |_| {
-                super::mobile::open_search(ctx);
-            });
-        }
+        nav_action(app, ui, "tv-search", crate::tr!("nav-search"), icon::SEARCH, matches!(p, Page::Search(_)), |app| {
+            let page = match &app.page {
+                Page::Search(query) => Page::Search(query.clone()),
+                _ => Page::Search(app.search_text.clone()),
+            };
+            app.actions.push(Action::Go(page));
+        });
         nav_item(app, ui, "tv-library", crate::tr!("nav-library"), icon::LIBRARY, matches!(p, Page::Library(_)), Page::Library(LibTab::Playlists));
 
         ui.add_space(6.0);
@@ -715,7 +715,7 @@ mod tests {
             hit: Some(Rect::from_min_size(pos2(x, y), vec2(w, h))),
             pane: None,
             slider: false,
-            layer: LayerId::new(egui::Order::Panel, Id::new("screen")),
+            layer: LayerId::new(egui::Order::Middle, Id::unique("screen")),
             label: name.to_owned(),
             lyric_line: None,
             zone: Zone::Other,

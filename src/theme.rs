@@ -1578,6 +1578,10 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: &str, others: &[&str]) {
                 system.insert(0, ("noto-arabic".into(), Face {
                     bytes, index: 0, wght: Some([400.0, 600.0, 700.0][w]), opsz: None,
                 }));
+                system.insert(0, ("noto-devanagari".into(), Face {
+                    bytes: include_bytes!("../assets/fonts/NotoSansDevanagari.ttf"),
+                    index: 0, wght: Some([400.0, 600.0, 700.0][w]), opsz: None,
+                }));
                 system
             };
             system

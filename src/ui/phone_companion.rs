@@ -1,0 +1,190 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use egui::{Color32, Rect, Sense, Ui, pos2, vec2};
+
+use super::{Action, App, widgets};
+use crate::phone_companion::{Command, Companion, Playback, Song};
+
+pub(super) fn panel(app: &mut App, ui: &mut Ui) {
+    if !super::tv_layout(ui.ctx().content_rect()) {
+        return;
+    }
+    ui.group(|ui| {
+        ui.heading(tr!("phone-title"));
+        ui.label(tr!("phone-description"));
+        if let Some(companion) = &mut app.phone_companion {
+            let devices = companion.devices();
+            if !devices.is_empty() {
+                ui.label(tr!("phone-paired-devices"));
+                for (id, name) in &devices {
+                    ui.push_id(*id, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(name);
+                            if widgets::pill(ui, tr!("phone-remove"), None, false).clicked() {
+                                companion.remove(*id);
+                            }
+                        });
+                    });
+                }
+            }
+            if let Some(name) = companion.pending_name() {
+                ui.label(tr!("phone-approve-device", name = name.as_str()));
+                if widgets::pill(ui, tr!("phone-approve"), None, true).clicked() {
+                    companion.approve();
+                    ui.ctx().request_repaint();
+                }
+            } else if let Some(qr) = companion.qr() {
+                ui.horizontal(|ui| {
+                    draw_qr(ui, qr);
+                    ui.label(tr!("phone-scan"));
+                });
+            } else if devices.len() < crate::phone_companion::MAX_DEVICES
+                && widgets::pill(ui, tr!("phone-add"), None, true).clicked()
+                && companion.open_pairing().is_ok()
+            {
+                ui.ctx().request_repaint();
+                ui.ctx().request_repaint_after(Duration::from_secs(120));
+            }
+            if widgets::pill(ui, tr!("phone-stop"), None, false).clicked() {
+                app.phone_companion = None;
+            }
+        } else if widgets::pill(ui, tr!("phone-connect"), None, true).clicked() {
+            let ctx = ui.ctx().clone();
+            match Companion::start(
+                app.backend.api(),
+                app.backend.runtime_handle(),
+                Arc::new(move || ctx.request_repaint()),
+            ) {
+                Ok(companion) => {
+                    app.phone_companion = Some(companion);
+                    ui.ctx().request_repaint_after(Duration::from_secs(120));
+                }
+                Err(e) => {
+                    log::debug!("Phone companion could not start: {e:#}");
+                    app.toast(tr!("phone-network-error"));
+                }
+            }
+        }
+    });
+    ui.add_space(12.0);
+}
+
+fn draw_qr(ui: &mut Ui, qr: &qrcodegen::QrCode) {
+    let step = (184.0 / (qr.size() + 8) as f32).floor().max(1.0);
+    let (rect, _) =
+        ui.allocate_exact_size(vec2(step, step) * (qr.size() + 8) as f32, Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
+    for y in 0..qr.size() {
+        let mut x = 0;
+        while x < qr.size() {
+            let start = x;
+            while x < qr.size() && qr.get_module(x, y) {
+                x += 1;
+            }
+            if x > start {
+                let min =
+                    rect.min + pos2((start + 4) as f32 * step, (y + 4) as f32 * step).to_vec2();
+                ui.painter().rect_filled(
+                    Rect::from_min_size(min, vec2((x - start) as f32 * step, step)),
+                    0.0,
+                    Color32::BLACK,
+                );
+            } else {
+                x += 1;
+            }
+        }
+    }
+}
+
+impl App {
+    pub(super) fn set_tv_volume(&self, percent: u8) {
+        if crate::android::media_volume(Some(percent)).is_ok() {
+            self.audio.set_volume(1.0);
+        } else {
+            log::warn!("TV media volume is unavailable");
+        }
+    }
+
+    pub(super) fn sync_phone_companion(&mut self, ctx: &egui::Context) {
+        let Some(mut companion) = self.phone_companion.take() else {
+            return;
+        };
+        if !companion.keep_open() {
+            return;
+        }
+        companion.set_hide_explicit(self.queue.hide_explicit);
+        for _ in 0..8 {
+            let Some(command) = companion.take_command() else {
+                break;
+            };
+            match command {
+                Command::Toggle => self.apply(Action::TogglePlay),
+                Command::Next => self.next(),
+                Command::Previous => self.prev(),
+                Command::Volume { percent } => self.set_tv_volume(percent),
+                Command::Seek {
+                    generation,
+                    seconds,
+                } if generation == self.generation => {
+                    if let Some(duration) = self.audio.status.duration() {
+                        self.seek_to(Duration::from_secs_f64(seconds.min(duration.as_secs_f64())));
+                    }
+                }
+                Command::Seek { .. } => {}
+                Command::Import(playlist) => {
+                    self.tv_imports.retain(|old| old.name != playlist.name);
+                    self.tv_imports.insert(0, playlist);
+                    self.tv_imports.truncate(12);
+                    self.toast(tr!("tv-import-saved"));
+                }
+                Command::Play { track, next } => {
+                    if next {
+                        self.apply(Action::PlayNext(track));
+                    } else if !self.jam.guest() && !self.explicit_hidden(&track) {
+                        let entry = super::jam::host_entry(self, track, false);
+                        self.queue.play_now(entry);
+                        super::jam::reorder(self);
+                        self.play_current();
+                    }
+                }
+            }
+        }
+        let watching = companion.watching();
+        if watching {
+            // Android handles the hardware volume keys. A low rate read while a phone
+            // is watching keeps both controls in sync when playback is paused.
+            ctx.request_repaint_after(Duration::from_secs(1));
+        }
+        if watching && companion.refresh_due() {
+            let queue = self
+                .queue
+                .entries
+                .iter()
+                .skip(self.queue.index.map_or(0, |i| i + 1))
+                .take(24)
+                .map(|entry| Song::new(&entry.track, 96))
+                .collect();
+            companion.publish(Playback {
+                generation: self.generation,
+                song: self.current().map(|t| Song::new(t, 480)),
+                queue,
+                playing: self.playing(),
+                buffering: self.buffering,
+                position: self.audio.status.position().as_secs_f64(),
+                duration: self
+                    .audio
+                    .status
+                    .duration()
+                    .map_or(0.0, |d| d.as_secs_f64()),
+                speed: f64::from(self.audio.status.speed()),
+                volume: crate::android::media_volume(None).unwrap_or(0),
+            });
+        } else if watching {
+            // A command can be processed on the one frame just before the sample window.
+            // Schedule that pending sample without running a polling loop while paused.
+            companion.wake_for_sample(ctx);
+        }
+        self.phone_companion = Some(companion);
+    }
+}

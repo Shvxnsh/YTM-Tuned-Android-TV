@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171412">
+  <title>YTM Tuned · Phone companion</title>
+  <link rel="stylesheet" href="/companion.css">
+  <script defer src="/companion.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header><span class="mark" aria-hidden="true">♪</span><strong>YTM Tuned</strong><span id="connection" role="status">Connecting</span></header>
+    <main>
+      <section id="pairing">
+        <div class="pair-card">
+          <span class="mark large" aria-hidden="true">♪</span>
+          <h1>Connect to your TV</h1>
+          <p id="pair-message">Scan the code from Connect phone on your TV.</p>
+          <form id="pair-form" hidden>
+            <label for="device-name">Device name <span class="muted">(optional)</span></label>
+            <input id="device-name" type="text" maxlength="28" placeholder="My phone" autocomplete="off">
+            <button type="submit">Request connection</button>
+          </form>
+        </div>
+      </section>
+      <section id="search" hidden>
+        <h1>Search</h1>
+        <label class="sr-only" for="query">Search music</label>
+        <input id="query" type="search" placeholder="Songs, albums, playlists, artists" autocomplete="off" maxlength="160" enterkeyhint="search">
+        <div id="filters" class="filters" aria-label="Result type">
+          <button data-category="songs" aria-pressed="true">Songs</button>
+          <button data-category="albums" aria-pressed="false">Albums</button>
+          <button data-category="playlists" aria-pressed="false">Playlists</button>
+          <button data-category="artists" aria-pressed="false">Artists</button>
+        </div>
+        <button id="results-back" hidden>← Results</button>
+        <h2 id="results-title" hidden></h2>
+        <p id="search-status" role="status"></p>
+        <ul id="results" class="items" aria-label="Search results"></ul>
+      </section>
+      <section id="queue" hidden>
+        <h1>Up next</h1>
+        <p id="queue-empty">Nothing queued yet.</p>
+        <ul id="queue-items" class="items"></ul>
+        <details class="import-playlist">
+          <summary>Import a Spotify playlist</summary>
+          <p>Choose a playlist JSON file from your Spotify account-data export.</p>
+          <input id="playlist-file" type="file" accept=".json,application/json">
+          <select id="playlist-choice" aria-label="Playlist" hidden></select>
+          <button id="playlist-match" type="button" hidden>Find matches</button>
+          <p id="playlist-status" role="status"></p>
+          <ul id="playlist-review" class="items"></ul>
+          <button id="playlist-save" type="button" hidden>Save to TV Library</button>
+        </details>
+      </section>
+      <section id="playing" hidden>
+        <h1>Now playing</h1>
+        <div class="hero-cover" id="art"><span aria-hidden="true">♪</span></div>
+        <h2 id="song">Nothing playing</h2>
+        <p class="muted" id="artist"></p>
+        <label class="sr-only" for="progress">Playback position</label>
+        <input id="progress" type="range" min="0" max="0" value="0" step="1" disabled>
+        <div class="time"><span id="position">0:00</span><span id="duration">0:00</span></div>
+        <div class="transport">
+          <button id="previous" aria-label="Previous track">|◀</button>
+          <button id="toggle" class="play" aria-label="Play">▶</button>
+          <button id="next" aria-label="Next track">▶|</button>
+        </div>
+        <div class="volume">
+          <label for="volume">TV volume</label>
+          <output id="volume-level" for="volume">—</output>
+          <input id="volume" type="range" min="0" max="100" value="0" disabled>
+        </div>
+      </section>
+    </main>
+    <footer id="controls" hidden>
+      <div class="mini">
+        <button id="open-playing"><span id="mini-art" class="cover"></span><span><strong id="mini-title">Nothing playing</strong><small id="mini-artist"></small></span></button>
+        <button id="mini-toggle" aria-label="Play">▶</button>
+      </div>
+      <nav aria-label="Companion">
+        <button data-view="search"><span aria-hidden="true">⌕</span>Search</button>
+        <button data-view="queue"><span aria-hidden="true">≡</span>Queue</button>
+        <button data-view="playing"><span aria-hidden="true">♪</span>Now playing</button>
+      </nav>
+    </footer>
+    <p id="notice" role="status" hidden></p>
+  </div>
+</body>
+</html>

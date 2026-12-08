@@ -1248,6 +1248,9 @@ impl Backend {
         let _ = tokio::task::spawn_blocking(move || crate::login::forget(&profile)).await;
     }
 
+    #[cfg(target_os = "android")]
+    pub fn runtime_handle(&self) -> &tokio::runtime::Handle { self.rt.handle() }
+
     pub fn api(&self) -> Arc<ytmapi::Api> {
         self.api.clone()
     }

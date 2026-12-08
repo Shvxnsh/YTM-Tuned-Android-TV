@@ -683,18 +683,58 @@ impl App {
         (self.speed - 1.0).abs() > 0.001 || self.transpose != 0 || self.reverb > 0
     }
 
+    fn crossfade_length(&self) -> u32 {
+        #[cfg(target_os = "android")]
+        if self.tv_album_transitions && !self.jam.active() && !self.repeats_one() {
+            let (Some(current), Some(next)) = (self.current(), self.queue.upcoming()) else { return 0 };
+            let current_album = current.album.as_ref().and_then(|a| a.id.as_deref());
+            let next_album = next.album.as_ref().and_then(|a| a.id.as_deref());
+            let sequential = current_album.is_some() && current_album == next_album
+                && match (current.track_nr, next.track_nr) {
+                    (Some(a), Some(b)) => a.checked_add(1) == Some(b),
+                    _ => matches!(self.queue_source, Some(crate::model::Target::Album(_))),
+                };
+            if sequential {
+                return 0;
+            }
+            return self.crossfade_secs.clamp(1, 3);
+        }
+        if self.crossfade { self.crossfade_secs } else { 0 }
+    }
+
+    fn gapless_enabled(&self) -> bool {
+        #[cfg(target_os = "android")]
+        if self.tv_album_transitions { return true; }
+        self.gapless
+    }
+
+    #[cfg(target_os = "android")]
+    pub(super) fn sync_tv_transition(&mut self) {
+        if self.tv_album_transitions {
+            let secs = self.crossfade_length();
+            if self.tv_transition_secs != Some(secs) {
+                self.tv_transition_secs = Some(secs);
+                self.set_crossfade();
+            }
+        } else if self.tv_transition_secs.take().is_some() {
+            self.set_crossfade();
+        }
+    }
+
     pub(crate) fn set_crossfade(&mut self) {
-        if self.crossfade {
+        let secs = self.crossfade_length();
+        if secs > 0 {
             self.clear_staged();
         }
-        self.audio.set_crossfade(if self.crossfade { self.crossfade_secs } else { 0 });
+        self.audio.set_crossfade(secs);
     }
 
     pub(crate) fn set_gapless(&mut self) {
-        if !self.gapless {
+        let gapless = self.gapless_enabled();
+        if !gapless {
             self.clear_staged();
         }
-        self.audio.set_gapless(self.gapless);
+        self.audio.set_gapless(gapless);
     }
 
     fn alloc_generation(&mut self) -> u64 {
@@ -718,7 +758,7 @@ impl App {
 
     /// Stage the next track's decoder ahead of the current song's end for gapless handoff.
     pub(super) fn stage_next(&mut self, after: u64) {
-        if after != self.generation || !self.gapless || self.crossfade || self.jam.guest() || !self.audio.status.started(after) {
+        if after != self.generation || !self.gapless_enabled() || self.crossfade_length() > 0 || self.jam.guest() || !self.audio.status.started(after) {
             return;
         }
         // A-B repeat goes back before the end: no next song to fetch on every pass.
@@ -749,8 +789,8 @@ impl App {
         let Some(staged) = &self.staged else { return };
         let repeat_one = self.repeats_one();
         let expected = self.gapless_next(repeat_one);
-        let matches = self.gapless
-            && !self.crossfade
+        let matches = self.gapless_enabled()
+            && self.crossfade_length() == 0
             && !self.jam.guest()
             && staged.after == self.generation
             && staged.repeat_one == repeat_one

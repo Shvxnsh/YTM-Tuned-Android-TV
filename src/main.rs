@@ -49,6 +49,8 @@ mod opus;
 mod preset;
 mod recognize;
 mod remote;
+#[cfg(any(target_os = "android", test))]
+mod phone_companion;
 mod shader;
 mod sponsorblock;
 mod stream;

@@ -1054,6 +1054,11 @@ impl GlowWinitRunning<'_> {
                 };
 
                 glutin.focused_viewport = focused.then_some(viewport_id).flatten();
+                #[cfg(target_os = "android")]
+                if focused {
+                    self.integration.egui_ctx.request_repaint();
+                    self.integration.egui_ctx.request_repaint_after(std::time::Duration::from_millis(120));
+                }
             }
 
             // The reply to `Frame::request_activation_token`. Hold it for the app
@@ -1093,6 +1098,10 @@ impl GlowWinitRunning<'_> {
                     && let Some(viewport) = glutin.viewports.get_mut(&viewport_id)
                 {
                     viewport.info.occluded = Some(*is_occluded);
+                    #[cfg(target_os = "android")]
+                    if !*is_occluded {
+                        self.integration.egui_ctx.request_repaint();
+                    }
                 }
             }
 

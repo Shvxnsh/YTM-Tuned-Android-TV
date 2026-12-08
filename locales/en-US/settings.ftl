@@ -590,3 +590,40 @@ settings-downloads-and-counting = { $count ->
    *[other] { $shown } downloads and counting
 }
 settings-counting-downloads = Counting downloads…
+
+phone-title = Phone companion
+phone-description = Search for music and control playback from your phone on the same Wi-Fi.
+phone-connect = Connect phone
+phone-scan = Scan with your phone’s camera, then approve it here.
+phone-approve-description = Your phone is waiting for approval.
+phone-approve = Approve phone
+phone-connected = Phone connected
+phone-disconnect = Disconnect phone
+phone-network-error = Could not start phone pairing. Check the TV’s network connection.
+phone-search-tv = Search on TV
+phone-paired-devices = Paired devices
+phone-approve-device = { $name } is waiting for approval.
+phone-add = Add another phone
+phone-remove = Remove
+phone-stop = Stop phone companion
+
+tv-recommendations = Recommendations
+tv-play-radio = Play mix
+tv-recommendations-empty = Recommendations will appear as music loads.
+tv-recently-played = Recently played
+tv-history-empty = Play a song to start your local history.
+tv-clear-history = Clear listening history
+tv-trending = Trending
+tv-retry-charts = Reload charts
+tv-clear-searches = Clear recent searches
+
+tv-dim-screen = Dim listening screen
+tv-queue-move-up = Move up
+tv-queue-move-down = Move down
+
+tv-import-saved = Playlist saved on this TV
+tv-imported-playlists = Imported playlists
+tv-import-count = { $count } songs
+
+tv-album-transitions = Album-aware transitions
+tv-album-transitions-desc = Keep album tracks gapless and use short fades between other songs.

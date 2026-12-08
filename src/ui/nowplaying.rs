@@ -246,7 +246,7 @@ fn tv_overlay(app: &mut App, ctx: &egui::Context, now: f64) {
 
 #[cfg(target_os = "android")]
 fn tv_backdrop(app: &App, ui: &Ui, screen: Rect, now: f64) {
-    if app.flat_bg {
+    if app.flat_bg && app.np_tab != NpTab::Lyrics {
         ui.painter().rect_filled(screen, 0.0, super::shell::base_color(app));
         return;
     }
@@ -270,7 +270,10 @@ fn tv_backdrop(app: &App, ui: &Ui, screen: Rect, now: f64) {
     }
     let id = ui.scope_id().with("tv-backdrop-mesh");
     let previous = ui.ctx().data(|data| data.get_temp::<Backdrop>(id));
-    let moving = app.np_tab == NpTab::Lyrics && app.anim_bg && app.playing() && !theme::anim_off();
+    let moving = app.np_tab == NpTab::Lyrics;
+    if moving {
+        ui.ctx().request_repaint_after(Duration::from_millis(84));
+    }
     // Use the lyrics renderer's existing repaint loop. A low update rate for the
     // color field saves work during word highlighting on the same frame.
     let phase = if moving { (now as f32 * 12.0).floor() / 12.0 * app.bg_speed * 0.38 }
@@ -2826,6 +2829,13 @@ fn options_menu(app: &mut App, ui: &mut Ui, track: &crate::model::Track, lyrics:
             sleep_row(app, ui);
             menu_divider(ui);
         }
+        #[cfg(target_os = "android")]
+        if super::tv_layout(ui.ctx().content_rect()) && !lyrics
+            && widgets::menu_choice(ui, crate::tr!("tv-dim-screen"), false)
+        {
+            app.tv_dim = true;
+            ui.close();
+        }
         widgets::song_actions_rest(ui, track, None, &mut app.actions);
     });
     open
@@ -2905,7 +2915,7 @@ fn lyric_options(app: &mut App, ui: &mut Ui) {
         app.lyric_prefs.set_song_offset(&id, shown, off + 0.1);
     }
     let label = format!("{off:+.1}s").replace("+0.0", "0.0");
-    if mini_text(&mut sub, &label, false, crate::tr!("player-timing-reset")).double_clicked() {
+    if mini_text(&mut sub, &label, false, crate::tr!("player-timing-reset")).clicked() {
         app.lyric_prefs.set_song_offset(&id, shown, 0.0);
     }
     if mini_icon(&mut sub, icon::CHEVRON_LEFT, crate::tr!("player-lyrics-earlier"), true).clicked() {
