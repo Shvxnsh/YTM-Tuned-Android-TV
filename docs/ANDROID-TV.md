@@ -9,23 +9,23 @@
 3. When the download finishes, select **Install**. If Android blocks the install, select **Settings**, enable **Allow from this source** for Downloader, then go back and select **Install** again. You can reopen the APK from **Files** in Downloader if the installer closes.
 4. Select **Open** to launch YTM Tuned, or find it in your TV’s apps.
 
-**Direct APK for Build 33 preview (ARM32)**
+**Direct APK for Build 34 preview (ARM32)**
 
 ```text
-https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-33/ytm-rs-android-tv-arm32-build-33.apk
+https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/download/android-tv-build-34/ytm-rs-android-tv-arm32-build-34.apk
 ```
 
-[Build 33 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-33) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
+[Build 34 release notes and checksum](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-34) · [Stable Build 27](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-27)
 
 ### From a computer or file manager
 
-Download `ytm-rs-android-tv-arm32-build-33.apk` and its checksum. Install through a file manager or run the command below. [Build 33 release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-33)
+Download `ytm-rs-android-tv-arm32-build-34.apk` and its checksum. Install through a file manager or run the command below. [Build 34 release](https://github.com/Shvxnsh/YTM-Tuned-Android-TV/releases/tag/android-tv-build-34)
 
 ```sh
-adb install -r ytm-rs-android-tv-arm32-build-33.apk
+adb install -r ytm-rs-android-tv-arm32-build-34.apk
 ```
 
-Build 33 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing installation that uses the same signing key.
+Build 34 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing installation that uses the same signing key.
 
 ## Remote
 
@@ -38,16 +38,19 @@ Build 33 uses package ID `org.ytmrs.tv.rebuild`. It upgrades an existing install
 | Seek | Select the timeline to adjust it. Left or Right changes the position. Select or Back exits adjustment. |
 | Settings | Right enters the options pane. Up and Down move through options. From the leftmost option, Left returns to categories. |
 
-To reorder upcoming tracks, pair your phone under **Search → Connect phone**. Open **Queue** in the phone browser and drag the handle beside a track.
+Pair your phone under **Search → Connect phone**. In the phone browser’s **Queue** tab, tap a track to play it or drag its handle to reorder it. In **Playlists**, tap a saved playlist to play it on the TV.
 
 ## Import playlists from your phone
 
 Select **Settings → Account → Import with phone**, scan the QR code, and approve the phone on the TV. If your phone is already paired, open **Playlists** in its companion tab.
 
-- Paste a public or unlisted YouTube or YouTube Music playlist link and select **Save to TV Library**. The app imports up to 200 playable tracks per playlist.
-- For Spotify, open **Import a Spotify playlist**, choose a playlist JSON file from your Spotify account-data export, and review the matches before saving.
+- Paste a public or unlisted YouTube or YouTube Music playlist link and choose **Open playlist**. The app saves up to 200 playable tracks to the TV Library.
+- Paste a public Apple Music or Spotify playlist link and choose **Open playlist → Find matches**. The app reads up to 200 tracks from the public preview. Review the YouTube Music matches and choose **Save to TV Library**.
+- To import a file, open **Use a Spotify export file** and select a playlist JSON file from your Spotify account-data export.
 
-Find the saved playlists under **Library → Playlists → Imported playlists**. The separate YouTube Music and Spotify sign-in buttons in **Settings → Account** open the provider pages on the TV.
+In **Library → Playlists → Imported playlists**, select a cover to open its tracks. Choose a track or **Play all**. To remove the local copy, choose **Delete playlist** and confirm.
+
+The separate YouTube Music and Spotify sign-in buttons in **Settings → Account** open the provider pages on the TV.
 
 ## Build and signing
 

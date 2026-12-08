@@ -10,6 +10,7 @@ let revision;
 let playback;
 let receivedAt = 0;
 let queueKey;
+let savedPlaylistsKey;
 let queueDrag;
 let queueMovePending = false;
 let pollController;
@@ -114,11 +115,20 @@ function trackRow(track, play, next) {
 function renderQueue() {
   const list = byId("queue-items");
   const editable = playback.queue_version && playback.queue.length > 1;
+  const version = playback.queue_version;
   const focused = document.activeElement?.closest(".queue-handle");
   const focusedIndex = focused ? Number(focused.dataset.index) : -1;
   cancelQueueDrag();
   list.replaceChildren(...playback.queue.map((song, index) => {
-    const row = trackRow(song);
+    const row = trackRow(song, version ? () => playOnTV("/queue/play", { version, index }) : undefined);
+    if (version) {
+      row.firstElementChild.setAttribute("aria-label", "Play " + song.title);
+      const play = document.createElement("span");
+      play.className = "queue-play";
+      play.setAttribute("aria-hidden", "true");
+      play.textContent = "▶";
+      row.firstElementChild.prepend(play);
+    }
     if (editable) {
       const handle = document.createElement("button");
       handle.type = "button";
@@ -136,6 +146,29 @@ function renderQueue() {
   if (focusedIndex >= 0) {
     list.children[focusedIndex]?.lastElementChild?.focus({ preventScroll: true });
   }
+}
+async function playOnTV(path, selection) {
+  if (!online || commandPending || queueMovePending || queueDrag) return;
+  commandPending = true;
+  try {
+    await api(path, selection);
+  } catch (error) {
+    notify(error.status === 409 ? "This selection changed. Choose it again." : "Couldn’t start playback. Try again.");
+  } finally {
+    commandPending = false;
+  }
+}
+
+function renderSavedPlaylists(playlists) {
+  byId("saved-playlists-empty").hidden = playlists.length > 0;
+  byId("saved-playlists").replaceChildren(...playlists.map(playlist => {
+    const row = trackRow({
+      title: playlist.name,
+      artist: playlist.count + (playlist.count === 1 ? " track" : " tracks"),
+    }, () => playOnTV("/playlists/play", { key: playlist.key }));
+    row.firstElementChild.setAttribute("aria-label", "Play " + playlist.name);
+    return row;
+  }));
 }
 function queueDropTarget(drag) {
   const rows = Array.from(byId("queue-items").children);
@@ -234,6 +267,12 @@ function updateState(packet) {
   if (listKey !== queueKey) {
     queueKey = listKey;
     renderQueue();
+  }
+  const playlists = playback.playlists || [];
+  const playlistsKey = JSON.stringify(playlists);
+  if (playlistsKey !== savedPlaylistsKey) {
+    savedPlaylistsKey = playlistsKey;
+    renderSavedPlaylists(playlists);
   }
   byId("progress").max = playback.duration || 0;
   byId("progress").disabled = !playback.duration;
@@ -384,41 +423,72 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let exportPlaylists = [];
-let matching = false;
+let sharedPlaylist;
+let importing = false;
 
-byId("youtube-import").onsubmit = async event => {
+function setImportBusy(busy) {
+  importing = busy;
+  for (const id of ["playlist-open-link", "playlist-link", "playlist-link-match", "playlist-file", "playlist-choice", "playlist-match", "playlist-save"]) {
+    byId(id).disabled = busy;
+  }
+}
+
+function resetImportReview() {
+  byId("playlist-review").replaceChildren();
+  byId("playlist-save").hidden = true;
+  importStatus("");
+}
+
+byId("link-import").onsubmit = async event => {
   event.preventDefault();
+  if (importing) return;
   const input = byId("playlist-link");
-  const button = event.submitter;
-  const status = byId("youtube-import-status");
-  button.disabled = true;
+  const status = byId("link-import-status");
+  const source = byId("playlist-source");
+  resetImportReview();
+  sharedPlaylist = undefined;
+  source.hidden = true;
+  byId("playlist-link-match").hidden = true;
+  setImportBusy(true);
   status.textContent = "Reading playlist…";
   try {
-    const saved = await api("/import/youtube", { url: input.value.trim() });
-    status.textContent = "Saved “" + saved.name + "” (" + saved.count + " tracks) in TV Library.";
-    input.value = "";
+    const playlist = await api("/import/link", { url: input.value.trim() });
+    if (Array.isArray(playlist.tracks)) {
+      sharedPlaylist = playlist;
+      status.textContent = "“" + playlist.name + "” · " + playlist.tracks.length + " tracks from the public preview."
+        + (playlist.partial ? " Some tracks aren’t included." : "");
+      source.href = playlist.url;
+      source.hidden = false;
+      byId("playlist-link-match").hidden = false;
+    } else {
+      status.textContent = "Saved “" + playlist.name + "” (" + playlist.count + " tracks) in TV Library.";
+      input.value = "";
+    }
   } catch (error) {
     const messages = {
-      400: "Paste a link to a YouTube or YouTube Music playlist.",
-      404: "This playlist had no playable tracks.",
+      400: "Paste a playlist link from YouTube, Apple Music, or Spotify.",
+      404: "This playlist is private or has no tracks in its public preview.",
       429: "The TV is working on another import. Try again in a moment.",
     };
     status.textContent = messages[error.status] || "Couldn’t load this playlist. Check the link and its sharing settings.";
   } finally {
-    button.disabled = false;
+    setImportBusy(false);
   }
 };
 
 function importStatus(text) { byId("playlist-status").textContent = text; }
 
+byId("playlist-link-match").onclick = () => {
+  if (sharedPlaylist) matchPlaylist(sharedPlaylist.name, sharedPlaylist.tracks, sharedPlaylist.url);
+};
+
 byId("playlist-file").onchange = async event => {
   const file = event.target.files[0];
+  if (!file || importing) return;
+  resetImportReview();
   exportPlaylists = [];
   byId("playlist-choice").hidden = true;
   byId("playlist-match").hidden = true;
-  byId("playlist-save").hidden = true;
-  byId("playlist-review").replaceChildren();
-  if (!file) return;
   if (file.size > 8 * 1024 * 1024) {
     importStatus("Choose an individual playlist JSON file under 8 MB.");
     return;
@@ -439,30 +509,31 @@ byId("playlist-file").onchange = async event => {
 };
 
 byId("playlist-match").onclick = async () => {
-  if (matching) return;
   const playlist = exportPlaylists[Number(byId("playlist-choice").value)];
   if (!playlist) return;
   const tracks = playlist.items.map(item => item?.track).filter(track =>
     typeof track?.trackName === "string" && track.trackName.trim() &&
     typeof track?.artistName === "string" && track.artistName.trim(),
   ).map(track => ({ title: [...track.trackName.trim()].slice(0, 160).join(""), artist: [...track.artistName.trim()].slice(0, 160).join("") }));
+  await matchPlaylist(playlist.name, tracks);
+};
+
+async function matchPlaylist(name, tracks, sourceUrl) {
+  if (importing) return;
   if (!tracks.length || tracks.length > 1000) {
     importStatus(tracks.length ? "Choose a playlist with up to 1,000 songs." : "This playlist has no songs to match.");
     return;
   }
-  matching = true;
-  byId("playlist-file").disabled = true;
-  byId("playlist-choice").disabled = true;
-  byId("playlist-match").disabled = true;
-  byId("playlist-save").hidden = true;
+  setImportBusy(true);
+  resetImportReview();
+  const title = [...name.trim()].slice(0, 100).join("") || "Imported playlist";
   const review = byId("playlist-review");
-  review.replaceChildren();
   let certain = 0;
   let candidates = 0;
   try {
     for (let offset = 0; offset < tracks.length; offset += 12) {
       importStatus("Finding matches · " + offset + " / " + tracks.length);
-      const rows = await api("/import/match", { name: [...playlist.name.trim()].slice(0, 100).join("") || "Spotify playlist", offset, tracks: tracks.slice(offset, offset + 12) });
+      const rows = await api("/import/match", { name: title, offset, tracks: tracks.slice(offset, offset + 12), source_url: sourceUrl });
       const nodes = rows.map((row, index) => {
         const li = document.createElement("li");
         const label = document.createElement("label");
@@ -493,18 +564,16 @@ byId("playlist-match").onclick = async () => {
   } catch {
     importStatus("Couldn’t finish matching. Try again when the TV is ready.");
   } finally {
-    matching = false;
-    byId("playlist-file").disabled = false;
-    byId("playlist-choice").disabled = false;
-    byId("playlist-match").disabled = false;
+    setImportBusy(false);
   }
-};
+}
 
 byId("playlist-save").onclick = async () => {
+  if (importing) return;
   const button = byId("playlist-save");
   const indices = [...byId("playlist-review").querySelectorAll("input:checked")].map(item => Number(item.value));
   if (!indices.length) { importStatus("Select at least one match."); return; }
-  button.disabled = true;
+  setImportBusy(true);
   try {
     await api("/import/save", { indices });
     button.hidden = true;
@@ -512,7 +581,7 @@ byId("playlist-save").onclick = async () => {
   } catch {
     importStatus("Couldn’t save the playlist. Try again.");
   } finally {
-    button.disabled = false;
+    setImportBusy(false);
   }
 };
 

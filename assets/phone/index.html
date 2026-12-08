@@ -41,30 +41,34 @@
       </section>
       <section id="queue" hidden>
         <h1>Up next</h1>
-        <p id="queue-help" class="muted" hidden>Drag a handle to move a track. With a keyboard, focus the handle and use ↑ or ↓.</p>
+        <p id="queue-help" class="muted" hidden>Tap a track to play it. Drag its handle to move it, or use ↑ and ↓ on the handle.</p>
         <p id="queue-empty">Nothing queued yet.</p>
         <ul id="queue-items" class="items"></ul>
       </section>
       <section id="playlists" hidden>
-        <h1>Import playlists</h1>
-        <form id="youtube-import" class="import-playlist">
-          <label for="playlist-link">YouTube or YouTube Music</label>
-          <p class="muted">Paste a public or unlisted playlist link. The first 200 tracks are saved to the TV.</p>
+        <h1>Playlists</h1>
+        <ul id="saved-playlists" class="items" aria-label="Saved playlists"></ul>
+        <p id="saved-playlists-empty" class="muted">Saved TV playlists will appear here.</p>
+        <form id="link-import" class="import-playlist">
+          <label for="playlist-link">Playlist link</label>
+          <p class="muted">Paste a shared playlist link from YouTube, Apple Music, or Spotify.</p>
           <input id="playlist-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste playlist link" maxlength="512" required>
-          <button type="submit">Save to TV Library</button>
-          <p id="youtube-import-status" role="status"></p>
+          <button id="playlist-open-link" type="submit">Open playlist</button>
+          <p id="link-import-status" role="status"></p>
+          <a id="playlist-source" target="_blank" rel="noopener noreferrer" hidden>View original playlist</a>
+          <button id="playlist-link-match" type="button" hidden>Find matches</button>
         </form>
         <details class="import-playlist">
-          <summary>Import a Spotify playlist</summary>
+          <summary>Use a Spotify export file</summary>
           <p>Choose a playlist JSON file from your Spotify account-data export.</p>
           <p><a href="https://support.spotify.com/article/understanding-your-data/" target="_blank" rel="noopener noreferrer">Get your Spotify export</a></p>
           <input id="playlist-file" type="file" accept=".json,application/json">
           <select id="playlist-choice" aria-label="Playlist" hidden></select>
           <button id="playlist-match" type="button" hidden>Find matches</button>
-          <p id="playlist-status" role="status"></p>
-          <ul id="playlist-review" class="items"></ul>
-          <button id="playlist-save" type="button" hidden>Save to TV Library</button>
         </details>
+        <p id="playlist-status" role="status"></p>
+        <ul id="playlist-review" class="items"></ul>
+        <button id="playlist-save" type="button" hidden>Save to TV Library</button>
       </section>
       <section id="playing" hidden>
         <h1>Now playing</h1>

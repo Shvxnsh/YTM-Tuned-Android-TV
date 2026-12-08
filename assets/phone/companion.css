@@ -46,6 +46,7 @@ input[type="search"]::placeholder { color: var(--muted); }
 #results-back { margin: 0 0 12px; }
 .next-button { font-size: .78rem; flex: 0 0 auto; color: var(--accent); padding-inline: 10px; }
 #queue-help { font-size: .85rem; }
+.queue-play { color: var(--accent); font-size: .7rem; flex: 0 0 14px; text-align: center; }
 .queue-handle { flex: 0 0 44px; padding: 0; border-color: transparent; color: var(--muted); touch-action: none; user-select: none; cursor: grab; }
 .queue-dragging { opacity: .5; }
 .queue-dragging .queue-handle { cursor: grabbing; }
@@ -80,10 +81,12 @@ nav button[aria-current="page"] { color: var(--accent); background: #382821; }
 
 .import-playlist { margin-top: 24px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .import-playlist summary { cursor: pointer; font-weight: 650; }
-#youtube-import { display: grid; gap: 10px; }
-#youtube-import label { font-weight: 650; }
-#youtube-import p { margin: 0; }
-#youtube-import-status:empty { display: none; }
+#link-import { display: grid; gap: 10px; }
+#link-import label { font-weight: 650; }
+#link-import p { margin: 0; }
+#link-import-status:empty, #playlist-status:empty { display: none; }
+#playlist-status { margin-top: 18px; }
+#playlist-save { margin-top: 12px; }
 #playlist-link { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px 12px; }
 .import-playlist a { color: var(--accent); }
 .import-playlist p { color: var(--muted); font-size: .85rem; margin: 10px 0; }

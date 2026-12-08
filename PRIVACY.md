@@ -2,7 +2,7 @@
 
 ## Android TV
 
-The phone companion is opt-in and accepts up to three devices that you approve on the TV. Pairing, playback state, and controls use the local network. Closing the companion invalidates its pairing credentials. The TV keeps listening history, recent searches, and imported playlists in app-private storage. When you paste a public or unlisted YouTube playlist link, the phone sends the link to the TV, which retrieves the playlist from YouTube Music while signed out. When you select a Spotify playlist export, the phone sends the selected song titles and artists to the TV, which searches YouTube Music for matches. Android account credentials use the Android Keystore.
+The phone companion is opt-in and accepts up to three devices that you approve on the TV. Pairing, playback state, and controls use the local network. Closing the companion invalidates its pairing credentials. The TV keeps listening history, recent searches, and imported playlists in app-private storage. When you paste a shared playlist link, the TV reads the public playlist information from YouTube Music, Apple Music, or Spotify without signing in. When you select a Spotify playlist export, the phone sends the selected song titles and artists to the TV. The TV searches YouTube Music for Apple Music and Spotify matches. Android account credentials use the Android Keystore.
 
 ytm-rs has no accounts of its own and collects nothing about you. It only talks to the services below, and only for the features that need them:
 

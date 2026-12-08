@@ -96,6 +96,8 @@ pub enum Page {
     /// A Moods & genres category, by its browse params.
     Mood(String),
     Library(LibTab),
+    #[cfg(target_os = "android")]
+    ImportedPlaylist(crate::phone_companion::ImportedKey),
     Search(String),
     Album(String),
     Playlist(String),
@@ -360,6 +362,8 @@ enum Dialog {
     /// `thumbs`: its cover now; `cover`: what Save does to it.
     EditPlaylist { id: String, title: String, description: String, privacy: Option<String>, thumbs: Vec<crate::model::Thumb>, cover: Option<NewCover> },
     ConfirmDelete { id: String, title: String },
+    #[cfg(target_os = "android")]
+    ConfirmDeleteImport { key: crate::phone_companion::ImportedKey, title: String },
     /// Deleting an uploaded song (`Track::upload`), asked about first.
     ConfirmDeleteUpload { entity: String, title: String },
     /// Clearing the cache (Settings › Storage), asked about first.

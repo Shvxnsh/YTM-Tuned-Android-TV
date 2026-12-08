@@ -27,7 +27,8 @@ Build 30 upgraded the Croma and uses a shared Android media volume. The same dev
 On the TV, open **Settings → Account → Import with phone**. The pairing QR opens **Playlists** in the phone browser after approval. A paired phone can open the same tab directly.
 
 - Paste a public or unlisted YouTube or YouTube Music playlist link to save up to 200 playable tracks.
-- Open **Import a Spotify playlist** to select a playlist JSON file from your Spotify account-data export. Review the YouTube Music matches before saving.
-- Open **Library → Playlists → Imported playlists** on the TV to play a saved list.
+- For a public Apple Music or Spotify playlist, paste its share link to load up to 200 tracks from the public preview. Choose **Find matches**, then review the YouTube Music matches before saving.
+- Open **Use a Spotify export file** to select a playlist JSON file from your Spotify account-data export.
+- Open **Library → Playlists → Imported playlists** on the TV to browse, play, or delete a saved list.
 
 The Croma accepted an eight-track public YouTube playlist through the companion. The Spotify export matcher returned a playable result for a sample track. The pairing and playlist-link validation tests passed.

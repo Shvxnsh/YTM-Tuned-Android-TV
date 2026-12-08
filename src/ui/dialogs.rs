@@ -129,6 +129,27 @@ impl App {
             }
             return;
         }
+        #[cfg(target_os = "android")]
+        if let Some(Dialog::ConfirmDeleteImport { key, title }) = &self.dialog {
+            let key = key.clone();
+            let body = crate::tr!("tv-import-delete-desc", title = title.as_str());
+            match confirm(ctx, crate::tr!("tv-import-delete-title"), &body, crate::tr!("ui-delete"), crate::tr!("tv-import-delete")) {
+                Some(true) => {
+                    self.dialog = None;
+                    self.tv_imports.retain(|playlist| !playlist.has_key(&key));
+                    let removed = super::Page::ImportedPlaylist(key);
+                    self.back.retain(|page| page != &removed);
+                    if self.page == removed {
+                        self.nav_back(ctx);
+                    }
+                    self.forward.retain(|page| page != &removed);
+                    self.toast(crate::tr!("tv-import-deleted"));
+                }
+                Some(false) => self.dialog = None,
+                None => {}
+            }
+            return;
+        }
         if let Some(Dialog::ConfirmDeleteUpload { entity, title }) = &self.dialog {
             let (entity, title) = (entity.clone(), title.clone());
             let body = crate::tr!("dialog-delete-upload-body", title = title.as_str());
@@ -150,6 +171,8 @@ impl App {
             Dialog::NewPlaylist { .. } => crate::tr!("ui-new-playlist"),
             Dialog::EditPlaylist { .. } => crate::tr!("dialog-edit-playlist"),
             Dialog::ConfirmDelete { .. } => crate::tr!("dialog-delete-playlist"),
+            #[cfg(target_os = "android")]
+            Dialog::ConfirmDeleteImport { .. } => crate::tr!("tv-import-delete-title"),
             Dialog::ConfirmDeleteUpload { .. } => crate::tr!("dialog-delete-upload"),
             Dialog::ConfirmClearCache => crate::tr!("settings-clear-cache"),
             Dialog::ConfirmAddDuplicates { .. } => crate::tr!("dialog-add-duplicates-title"),
@@ -175,6 +198,8 @@ impl App {
                 Dialog::Collaborate { .. } => 5,
                 Dialog::SongInfo { .. } => 7,
                 Dialog::ConfirmDelete { .. } | Dialog::ConfirmDeleteUpload { .. } | Dialog::ConfirmClearCache => 6,
+                #[cfg(target_os = "android")]
+                Dialog::ConfirmDeleteImport { .. } => 6,
             },
         ));
         // The same modal card as "Delete playlist?" and the update dialog.
@@ -324,6 +349,8 @@ impl App {
                     Dialog::Collaborate { info, busy, confirm_off, .. } => done = self.collaborate_dialog(ui, info, busy, confirm_off, accent),
                     Dialog::SongInfo { track, credits } => done = song_info_dialog(ui, track, credits),
                     Dialog::ConfirmDelete { .. } | Dialog::ConfirmDeleteUpload { .. } | Dialog::ConfirmClearCache => unreachable!("drawn by confirm"),
+                    #[cfg(target_os = "android")]
+                    Dialog::ConfirmDeleteImport { .. } => unreachable!("drawn by confirm"),
                 }
             });
         });
@@ -829,7 +856,12 @@ fn confirm(ctx: &egui::Context, heading: &str, body: &str, label: &str, name: &s
                 if resp.clicked() {
                     answer = Some(true);
                 }
-                if widgets::pill(ui, crate::tr!("ui-cancel"), None, false).clicked() {
+                let cancel = widgets::pill(ui, crate::tr!("ui-cancel"), None, false);
+                #[cfg(target_os = "android")]
+                if super::tv_layout(ctx.content_rect()) {
+                    super::android_tv::prefer(&cancel);
+                }
+                if cancel.clicked() {
                     answer = Some(false);
                 }
             });

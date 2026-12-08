@@ -65,6 +65,8 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Album(id) | Page::Playlist(id) => collection(app, ui, id, now),
             Page::Artist(id) => artist(app, ui, id, now),
             Page::Library(tab) => library(app, ui, *tab, now),
+            #[cfg(target_os = "android")]
+            Page::ImportedPlaylist(key) => imported_playlist(app, ui, key, now),
             Page::Settings => {}
             Page::Transfer => super::transfer::page(app, ui, now),
             Page::Jam => super::jam::page(app, ui),
@@ -1757,14 +1759,34 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
     #[cfg(target_os = "android")]
     if super::tv_layout(ui.ctx().content_rect()) && tab == LibTab::Playlists && !app.tv_imports.is_empty() {
         page_title(ui, tr!("tv-imported-playlists"));
-        for playlist in &app.tv_imports {
-            ui.horizontal(|ui| {
-                if pill(ui, &playlist.name, Some(icon::PLAY), false).clicked() {
-                    app.actions.push(Action::PlayFound(playlist.tracks.clone(), 0));
-                }
-                ui.label(tr!("tv-import-count", count = playlist.tracks.len()));
-            });
-        }
+        let width = tv_library_cover_width(ui);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(16.0, 18.0);
+            for playlist in &app.tv_imports {
+                let key = playlist.key();
+                ui.push_id(&key, |ui| {
+                    let (rect, response) = ui.allocate_exact_size(vec2(width, width + 44.0), Sense::click());
+                    super::android_tv::register_browse_item(&response, &playlist.name);
+                    if ui.is_rect_visible(rect) {
+                        let art = Rect::from_min_size(rect.min, Vec2::splat(width));
+                        if let Some(track) = playlist.tracks.iter().find(|track| !track.thumbs.is_empty()) {
+                            paint_cover(ui, art, &track.thumbs, 9.0, 1.0);
+                        } else {
+                            ui.painter().rect_filled(art, 9.0, theme::glass(0.14));
+                            widgets::icon_at(ui, art.center(), icon::LIST_MUSIC, 30.0, theme::text_dim());
+                        }
+                        widgets::text_at(ui, art.left_bottom() + vec2(2.0, 5.0), &playlist.name,
+                            theme::semibold(15.0), theme::text(), width - 4.0);
+                        widgets::text_at(ui, art.left_bottom() + vec2(2.0, 24.0),
+                            &tr!("tv-import-count", count = playlist.tracks.len()),
+                            theme::regular(12.0), theme::text_dim(), width - 4.0);
+                    }
+                    if response.clicked() {
+                        app.actions.push(Action::Go(Page::ImportedPlaylist(key.clone())));
+                    }
+                });
+            }
+        });
         ui.add_space(12.0);
     }
     // Downloads are on this computer; the rest is the account's.
@@ -1787,11 +1809,15 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
     // `pinned`: on Library › Playlists, where playlists are pinned.
     let grid = |ui: &mut Ui, cards: &[Card], order: &[usize], pinned: Option<&[String]>, acts: &mut Vec<Action>| {
         let g = arrive::group(ui, "library-grid");
+        #[cfg(target_os = "android")]
+        let width = if super::tv_layout(ui.ctx().content_rect()) { tv_library_cover_width(ui) } else { CARD };
+        #[cfg(not(target_os = "android"))]
+        let width = CARD;
         ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(20.0, 22.0);
+            ui.spacing_mut().item_spacing = vec2(16.0, 22.0);
             for (k, &i) in order.iter().enumerate() {
                 let pin = pinned.map(|p| matches!(&cards[i].target, Target::Playlist(id) if p.contains(id)));
-                arrive::item(ui, g, k, 16.0, |ui| card(ui, &cards[i], CARD, false, pin, acts));
+                arrive::item(ui, g, k, 16.0, |ui| card(ui, &cards[i], width, false, pin, acts));
             }
         });
     };
@@ -1952,6 +1978,55 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
             grid(ui, cards, &order, pinned, &mut app.actions);
         }
     }
+}
+
+#[cfg(target_os = "android")]
+fn tv_library_cover_width(ui: &Ui) -> f32 {
+    let available = ui.available_width().min(ui.clip_rect().right() - ui.cursor().left() - 16.0);
+    let columns = ((available + 16.0) / 148.0).floor().clamp(1.0, 5.0);
+    ((available - (columns - 1.0) * 16.0) / columns).floor().max(1.0)
+}
+
+#[cfg(target_os = "android")]
+fn imported_playlist(app: &mut App, ui: &mut Ui, key: &crate::phone_companion::ImportedKey, now: f64) {
+    let Some(playlist) = app.tv_imports.iter().find(|playlist| playlist.has_key(key)) else {
+        page_title(ui, tr!("tv-import-not-found"));
+        if pill(ui, tr!("tv-import-back"), Some(icon::CHEVRON_LEFT), true).clicked() {
+            app.nav_back(ui.ctx());
+        }
+        return;
+    };
+    page_title(ui, &playlist.name);
+    ui.label(tr!("tv-import-count", count = playlist.tracks.len()));
+    ui.add_space(8.0);
+    let mut back = false;
+    ui.horizontal(|ui| {
+        let play = pill(ui, tr!("tv-import-play-all"), Some(icon::PLAY), true);
+        super::android_tv::prefer(&play);
+        if play.clicked() {
+            app.actions.push(Action::PlayFound(playlist.tracks.clone(), 0));
+        }
+        if pill(ui, tr!("tv-import-delete"), Some(icon::TRASH_2), false).clicked() {
+            app.dialog = Some(super::Dialog::ConfirmDeleteImport {
+                key: key.clone(),
+                title: playlist.name.clone(),
+            });
+        }
+        back = pill(ui, tr!("tv-import-back"), Some(icon::CHEVRON_LEFT), false).clicked();
+    });
+    if back {
+        app.nav_back(ui.ctx());
+        return;
+    }
+    ui.add_space(10.0);
+    let rows = Rows::new(app, now);
+    widgets::visible_rows(ui, playlist.tracks.len(), |ui, index| {
+        let track = &playlist.tracks[index];
+        let opts = rows.opts(&app.liked, track, Some(index + 1), false);
+        if track_row(ui, track, &opts, &mut app.actions).clicked() {
+            app.actions.push(Action::PlayFound(playlist.tracks.clone(), index));
+        }
+    });
 }
 
 // ------------------------------------------------------------------ settings

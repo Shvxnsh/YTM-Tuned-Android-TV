@@ -652,7 +652,13 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             };
             app.actions.push(Action::Go(page));
         });
-        nav_item(app, ui, "tv-library", crate::tr!("nav-library"), icon::LIBRARY, matches!(p, Page::Library(_)), Page::Library(LibTab::Playlists));
+        let library_selected = match &p {
+            Page::Library(_) => true,
+            #[cfg(target_os = "android")]
+            Page::ImportedPlaylist(_) => true,
+            _ => false,
+        };
+        nav_item(app, ui, "tv-library", crate::tr!("nav-library"), icon::LIBRARY, library_selected, Page::Library(LibTab::Playlists));
 
         ui.add_space(6.0);
         if app.current().is_some() {

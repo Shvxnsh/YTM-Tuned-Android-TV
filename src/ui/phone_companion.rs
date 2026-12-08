@@ -5,7 +5,13 @@ use std::time::Duration;
 use egui::{Color32, Rect, Sense, Ui, pos2, vec2};
 
 use super::{Action, App, widgets};
-use crate::phone_companion::{Command, Companion, MAX_QUEUE, Playback, QueueMove, Song};
+use crate::phone_companion::{Command, Companion, ImportedPlaylist, MAX_QUEUE, PhonePlaylist, Playback, QueueMove, Song};
+
+fn playlist_key(playlist: &ImportedPlaylist) -> String {
+    let mut hash = DefaultHasher::new();
+    playlist.key().hash(&mut hash);
+    format!("{:016x}", hash.finish())
+}
 
 pub(super) fn panel(app: &mut App, ui: &mut Ui) {
     pairing_panel(app, ui, false);
@@ -184,11 +190,32 @@ impl App {
                         let _ = reply.send(moved);
                     }
                 }
+                Command::PlayQueued(track, reply) => {
+                    let start = self.queue.index.map_or(0, |index| index + 1);
+                    let index = start + track.index;
+                    let playable = !reply.is_closed()
+                        && !self.jam.guest()
+                        && track.version == self.phone_queue_version(start)
+                        && self.queue.entries.get(index).is_some_and(|entry| !self.hide_explicit || !entry.track.explicit);
+                    if playable {
+                        self.apply(Action::QueueJump(index));
+                    }
+                    let _ = reply.send(playable);
+                }
+                Command::PlayPlaylist(selection, reply) => {
+                    let mut played = false;
+                    if !reply.is_closed() && !self.jam.guest()
+                        && let Some(playlist) = self.tv_imports.iter().find(|playlist| playlist_key(playlist) == selection.key)
+                        && let Some(index) = playlist.tracks.iter().position(|track| !self.hide_explicit || !track.explicit)
+                    {
+                        self.apply(Action::PlayFound(playlist.tracks.clone(), index));
+                        played = true;
+                    }
+                    let _ = reply.send(played);
+                }
                 Command::Import(playlist) => {
-                    self.tv_imports.retain(|old| match &playlist.youtube_id {
-                        Some(id) => old.youtube_id.as_ref() != Some(id),
-                        None => old.youtube_id.is_some() || old.name != playlist.name,
-                    });
+                    let key = playlist.key();
+                    self.tv_imports.retain(|old| !old.has_key(&key));
                     self.tv_imports.insert(0, playlist);
                     self.tv_imports.truncate(12);
                     self.toast(tr!("tv-import-saved"));
@@ -226,6 +253,11 @@ impl App {
                 song: self.current().map(|t| Song::new(t, 480)),
                 queue,
                 queue_version: (!self.jam.guest()).then(|| self.phone_queue_version(start)),
+                playlists: self.tv_imports.iter().filter(|_| !self.jam.guest()).map(|playlist| PhonePlaylist {
+                    key: playlist_key(playlist),
+                    name: playlist.name.clone(),
+                    count: playlist.tracks.len(),
+                }).collect(),
                 playing: self.playing(),
                 buffering: self.buffering,
                 position: self.audio.status.position().as_secs_f64(),

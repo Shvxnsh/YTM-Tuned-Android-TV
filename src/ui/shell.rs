@@ -1249,7 +1249,7 @@ pub(super) fn tv_header(app: &mut App, ui: &mut Ui) {
     let title = match app.page {
         Page::Home => crate::tr!("settings-home"),
         Page::Explore => crate::tr!("nav-explore"),
-        Page::Library(_) => crate::tr!("nav-library"),
+        Page::Library(_) | Page::ImportedPlaylist(_) => crate::tr!("nav-library"),
         Page::Search(_) => crate::tr!("nav-search"),
         _ => "YTM Tuned",
     };

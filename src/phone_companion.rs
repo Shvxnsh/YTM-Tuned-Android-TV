@@ -1,4 +1,6 @@
 //! Opt-in LAN phone companion. The TV owns playback and pairing.
+mod playlist_links;
+
 use std::net::{Ipv4Addr, SocketAddrV4, UdpSocket};
 use std::sync::{
     Arc, Mutex,
@@ -59,6 +61,35 @@ pub struct ImportedPlaylist {
     pub tracks: Vec<Track>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share_key: Option<String>,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ImportedKey {
+    Youtube(String),
+    Shared(String),
+    Export(String),
+}
+
+#[cfg(target_os = "android")]
+impl ImportedPlaylist {
+    pub fn key(&self) -> ImportedKey {
+        match (&self.youtube_id, &self.share_key) {
+            (Some(id), _) => ImportedKey::Youtube(id.clone()),
+            (_, Some(key)) => ImportedKey::Shared(key.clone()),
+            (None, None) => ImportedKey::Export(self.name.clone()),
+        }
+    }
+
+    pub fn has_key(&self, key: &ImportedKey) -> bool {
+        match key {
+            ImportedKey::Youtube(id) => self.youtube_id.as_ref() == Some(id),
+            ImportedKey::Shared(key) => self.share_key.as_ref() == Some(key),
+            ImportedKey::Export(name) => self.youtube_id.is_none() && self.share_key.is_none() && self.name == *name,
+        }
+    }
 }
 
 #[derive(Default, Clone, Serialize)]
@@ -67,12 +98,20 @@ pub struct Playback {
     pub song: Option<Song>,
     pub queue: Vec<Song>,
     pub queue_version: Option<String>,
+    pub playlists: Vec<PhonePlaylist>,
     pub playing: bool,
     pub buffering: bool,
     pub position: f64,
     pub duration: f64,
     pub speed: f64,
     pub volume: u8,
+}
+
+#[derive(Clone, PartialEq, Serialize)]
+pub struct PhonePlaylist {
+    pub key: String,
+    pub name: String,
+    pub count: usize,
 }
 
 #[derive(Deserialize)]
@@ -104,6 +143,21 @@ pub enum Command {
     Play { track: Track, next: bool },
     Import(ImportedPlaylist),
     MoveQueue(QueueMove, oneshot::Sender<bool>),
+    PlayQueued(QueuedTrack, oneshot::Sender<bool>),
+    PlayPlaylist(PlaylistPlay, oneshot::Sender<bool>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueuedTrack {
+    pub version: String,
+    pub index: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaylistPlay {
+    pub key: String,
 }
 
 #[derive(Deserialize)]
@@ -178,9 +232,10 @@ struct ImportRequest {
     name: String,
     offset: usize,
     tracks: Vec<ExportTrack>,
+    source_url: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct ExportTrack {
     title: String,
     artist: String,
@@ -197,6 +252,7 @@ struct ImportRow {
 struct ImportDraft {
     owner: String,
     name: String,
+    share_key: Option<String>,
     tracks: Vec<Option<Track>>,
     updated: Instant,
 }
@@ -446,6 +502,7 @@ impl Companion {
                     && (delta - estimated).abs() < 0.8
                     && same_queue
                     && playback.queue_version == old.queue_version
+                    && playback.playlists == old.playlists
                     && playback.song.as_ref().map(|s| &s.id) == old.song.as_ref().map(|s| &s.id)
                 {
                     return false;
@@ -665,6 +722,26 @@ async fn route(request: Request<Incoming>, shared: Arc<Shared>) -> Reply {
             };
             import_youtube(&shared, bearer, &link.url).await
         }
+        (&Method::POST, "/import/link") => {
+            let Some(link) = read_json::<PlaylistLink>(request).await else {
+                return empty(StatusCode::BAD_REQUEST);
+            };
+            if let Some(source) = playlist_links::PublicLink::parse(&link.url) {
+                let Ok(_slot) = shared.import_slot.try_acquire() else {
+                    return empty(StatusCode::TOO_MANY_REQUESTS);
+                };
+                let result = source.read().await;
+                if !authorized(&shared, bearer) {
+                    return empty(StatusCode::UNAUTHORIZED);
+                }
+                return match result {
+                    Ok(Some(playlist)) => json(&playlist),
+                    Ok(None) => empty(StatusCode::NOT_FOUND),
+                    Err(_) => empty(StatusCode::BAD_GATEWAY),
+                };
+            }
+            import_youtube(&shared, bearer, &link.url).await
+        }
         (&Method::POST, "/queue/move") => {
             let Some(change) = read_json::<QueueMove>(request).await else {
                 return empty(StatusCode::BAD_REQUEST);
@@ -676,19 +753,25 @@ async fn route(request: Request<Incoming>, shared: Arc<Shared>) -> Reply {
             {
                 return empty(StatusCode::BAD_REQUEST);
             }
-            if !authorized(&shared, bearer) {
-                return empty(StatusCode::UNAUTHORIZED);
+            dispatch(&shared, bearer, |reply| Command::MoveQueue(change, reply)).await
+        }
+        (&Method::POST, "/queue/play") => {
+            let Some(track) = read_json::<QueuedTrack>(request).await else {
+                return empty(StatusCode::BAD_REQUEST);
+            };
+            if track.version.len() != 16 || track.index >= MAX_QUEUE {
+                return empty(StatusCode::BAD_REQUEST);
             }
-            let (reply, response) = oneshot::channel();
-            if shared.commands.try_send(Command::MoveQueue(change, reply)).is_err() {
-                return empty(StatusCode::TOO_MANY_REQUESTS);
+            dispatch(&shared, bearer, |reply| Command::PlayQueued(track, reply)).await
+        }
+        (&Method::POST, "/playlists/play") => {
+            let Some(playlist) = read_json::<PlaylistPlay>(request).await else {
+                return empty(StatusCode::BAD_REQUEST);
+            };
+            if playlist.key.len() != 16 {
+                return empty(StatusCode::BAD_REQUEST);
             }
-            (shared.wake)();
-            match tokio::time::timeout(Duration::from_secs(3), response).await {
-                Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
-                Ok(Ok(false)) => empty(StatusCode::CONFLICT),
-                _ => empty(StatusCode::SERVICE_UNAVAILABLE),
-            }
+            dispatch(&shared, bearer, |reply| Command::PlayPlaylist(playlist, reply)).await
         }
         (&Method::POST, "/import/save") => {
             let Some(selection) = read_json_limited::<ImportSelection>(request, 12 * 1024).await
@@ -710,6 +793,22 @@ async fn route(request: Request<Incoming>, shared: Arc<Shared>) -> Reply {
     }
 }
 
+async fn dispatch(shared: &Shared, bearer: Option<&str>, command: impl FnOnce(oneshot::Sender<bool>) -> Command) -> Reply {
+    if !authorized(shared, bearer) {
+        return empty(StatusCode::UNAUTHORIZED);
+    }
+    let (reply, response) = oneshot::channel();
+    if shared.commands.try_send(command(reply)).is_err() {
+        return empty(StatusCode::TOO_MANY_REQUESTS);
+    }
+    (shared.wake)();
+    match tokio::time::timeout(Duration::from_secs(3), response).await {
+        Ok(Ok(true)) => empty(StatusCode::NO_CONTENT),
+        Ok(Ok(false)) => empty(StatusCode::CONFLICT),
+        _ => empty(StatusCode::SERVICE_UNAVAILABLE),
+    }
+}
+
 async fn import_tracks(shared: &Shared, token: &str, request: ImportRequest) -> Reply {
     if request.tracks.is_empty()
         || request.tracks.len() > 12
@@ -725,6 +824,14 @@ async fn import_tracks(shared: &Shared, token: &str, request: ImportRequest) -> 
     {
         return empty(StatusCode::BAD_REQUEST);
     }
+    let share_key = if let Some(url) = &request.source_url {
+        let Some(link) = playlist_links::PublicLink::parse(url) else {
+            return empty(StatusCode::BAD_REQUEST);
+        };
+        Some(link.key())
+    } else {
+        None
+    };
     let Ok(_slot) = shared.import_slot.try_acquire() else {
         return empty(StatusCode::TOO_MANY_REQUESTS);
     };
@@ -741,13 +848,14 @@ async fn import_tracks(shared: &Shared, token: &str, request: ImportRequest) -> 
             *draft = Some(ImportDraft {
                 owner: token.to_owned(),
                 name: request.name,
+                share_key: share_key.clone(),
                 tracks: Vec::new(),
                 updated: Instant::now(),
             });
         }
         if !draft
             .as_ref()
-            .is_some_and(|d| d.owner == token && d.tracks.len() == request.offset)
+            .is_some_and(|d| d.owner == token && d.tracks.len() == request.offset && d.share_key == share_key)
         {
             return empty(StatusCode::CONFLICT);
         }
@@ -821,6 +929,7 @@ fn save_import(shared: &Shared, token: &str, selection: ImportSelection) -> Repl
         name: pending.name.clone(),
         tracks,
         youtube_id: None,
+        share_key: pending.share_key.clone(),
     };
     if shared.commands.try_send(Command::Import(playlist)).is_err() {
         return empty(StatusCode::TOO_MANY_REQUESTS);
@@ -872,7 +981,12 @@ async fn import_youtube(shared: &Shared, bearer: Option<&str>, url: &str) -> Rep
         name: name.clone(),
         count: playlist.tracks.len(),
     };
-    let command = Command::Import(ImportedPlaylist { name, tracks: playlist.tracks, youtube_id: Some(id) });
+    let command = Command::Import(ImportedPlaylist {
+        name,
+        tracks: playlist.tracks,
+        youtube_id: Some(id),
+        share_key: None,
+    });
     if shared.commands.try_send(command).is_err() {
         return empty(StatusCode::TOO_MANY_REQUESTS);
     }
